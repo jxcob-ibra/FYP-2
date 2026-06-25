@@ -28,26 +28,32 @@ router = APIRouter(prefix="/audio", tags=["audio_steganography"])
 async def embed_message(
     audio: UploadFile = File(..., description="Audio file to embed message into"),
     encryptedMessage: str = Form(..., description="Base64 encoded encrypted message"),
+    salt: str = Form(..., description="Base64 encoded salt for key derivation"),
+    iv: str = Form(..., description="Base64 encoded IV for encryption"),
     password: str = Form(..., description="Password for sample position generation"),
-    algorithm: str = Form(default="AES-256-GCM", description="Encryption algorithm used")
+    algorithm: str = Form(default="AES-256-GCM", description="Encryption algorithm used"),
+    kdf: str = Form(default="Argon2id", description="Key derivation function used")
 ):
     """
     Embed an encrypted message into an audio file using randomized LSB steganography.
     
     This endpoint:
     1. Accepts an audio file (WAV, MP3, M4A, FLAC)
-    2. Accepts encrypted message from encryption service
+    2. Accepts encrypted message, salt, and iv from encryption service
     3. Accepts password for randomized sample selection
     4. Converts audio to WAV if needed
     5. Generates randomized sample positions from password
-    6. Embeds encrypted message into audio samples using LSB
+    6. Embeds encrypted message with metadata into audio samples using LSB
     7. Returns stego audio information and statistics
     
     Args:
         audio: Audio file to embed message into
         encryptedMessage: Base64 encoded encrypted message
+        salt: Base64 encoded salt for key derivation
+        iv: Base64 encoded IV for encryption
         password: Password for generating sample positions
         algorithm: Encryption algorithm used (default: AES-256-GCM)
+        kdf: Key derivation function used (default: Argon2id)
         
     Returns:
         AudioEmbedResponse with stego audio information and statistics
@@ -85,8 +91,11 @@ async def embed_message(
         result = audio_steganography_service.embed_message(
             audio_path=temp_audio_path.name,
             encrypted_data=encryptedMessage,
+            salt=salt,
+            iv=iv,
             password=password,
-            algorithm=algorithm
+            algorithm=algorithm,
+            kdf=kdf
         )
         
         processing_time = time.time() - start_time

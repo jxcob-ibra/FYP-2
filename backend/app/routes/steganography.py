@@ -27,23 +27,29 @@ router = APIRouter(prefix="/steganography", tags=["steganography"])
 async def embed_message(
     image: UploadFile = File(..., description="Image file to embed message into"),
     encryptedMessage: str = Form(..., description="Base64 encoded encrypted message"),
-    algorithm: str = Form(default="AES-256-GCM", description="Encryption algorithm used")
+    salt: str = Form(..., description="Base64 encoded salt for key derivation"),
+    iv: str = Form(..., description="Base64 encoded IV for encryption"),
+    algorithm: str = Form(default="AES-256-GCM", description="Encryption algorithm used"),
+    kdf: str = Form(default="Argon2id", description="Key derivation function used")
 ):
     """
     Embed an encrypted message into an image using edge-based LSB steganography.
     
     This endpoint:
     1. Accepts an image file (PNG, JPG, JPEG, HEIC)
-    2. Accepts encrypted message from encryption service
+    2. Accepts encrypted message, salt, and iv from encryption service
     3. Converts image to PNG if needed
     4. Detects edge pixels using Canny edge detection
-    5. Embeds encrypted message into edge pixels
+    5. Embeds encrypted message with metadata into edge pixels
     6. Returns stego image information and statistics
     
     Args:
         image: Image file to embed message into
         encryptedMessage: Base64 encoded encrypted message
+        salt: Base64 encoded salt for key derivation
+        iv: Base64 encoded IV for encryption
         algorithm: Encryption algorithm used (default: AES-256-GCM)
+        kdf: Key derivation function used (default: Argon2id)
         
     Returns:
         EmbedResponse with stego image information and statistics
@@ -81,7 +87,10 @@ async def embed_message(
         result = steganography_service.embed_message(
             image_path=temp_image_path.name,
             encrypted_data=encryptedMessage,
-            algorithm=algorithm
+            salt=salt,
+            iv=iv,
+            algorithm=algorithm,
+            kdf=kdf
         )
         
         processing_time = time.time() - start_time
@@ -135,14 +144,15 @@ async def extract_message(
     1. Accepts a stego PNG image file
     2. Detects edge pixels using Canny edge detection
     3. Extracts hidden data from edge pixels
-    4. Deserializes payload to get encrypted message
-    5. Returns encrypted message and statistics
+    4. Deserializes payload to get encrypted message and metadata
+    5. Automatically recovers salt and iv from payload (version 2.0+)
+    6. Returns encrypted message, metadata, and statistics
     
     Args:
         image: Stego PNG image file containing hidden message
         
     Returns:
-        ExtractResponse with encrypted message and statistics
+        ExtractResponse with encrypted message, metadata, and statistics
         
     Raises:
         HTTPException: If extraction fails or image is invalid
@@ -185,6 +195,9 @@ async def extract_message(
             success=True,
             encryptedData=result['encryptedData'],
             algorithm=result['algorithm'],
+            kdf=result.get('kdf', 'Argon2id'),
+            salt=result.get('salt'),
+            iv=result.get('iv'),
             version=result['version'],
             timestamp=result['timestamp'],
             statistics=result['statistics']

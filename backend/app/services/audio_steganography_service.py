@@ -78,8 +78,11 @@ class AudioSteganographyService:
         self,
         audio_path: str,
         encrypted_data: str,
+        salt: str,
+        iv: str,
         password: str,
-        algorithm: str = "AES-256-GCM"
+        algorithm: str = "AES-256-GCM",
+        kdf: str = "Argon2id"
     ) -> Dict:
         """
         Complete workflow to embed encrypted message into an audio file.
@@ -140,9 +143,14 @@ class AudioSteganographyService:
             
             original_format = audio_converter.get_audio_format(audio_path)
             
-            # Convert to WAV (even if already WAV, to get temp file)
-            temp_wav_path, original_format = audio_converter.convert_to_wav(audio_path)
-            logger.info(f"Audio converted: {original_format} -> WAV")
+            # Skip conversion if already WAV to improve performance
+            if original_format.lower() == 'wav':
+                logger.info("Audio is already WAV format, skipping conversion")
+                temp_wav_path = audio_path
+            else:
+                # Convert to WAV for other formats
+                temp_wav_path, original_format = audio_converter.convert_to_wav(audio_path)
+                logger.info(f"Audio converted: {original_format} -> WAV")
             
             # Step 3: Load audio samples
             logger.info("Step 3: Loading audio samples")
@@ -150,11 +158,14 @@ class AudioSteganographyService:
             total_samples = metadata['totalSamples']
             logger.info(f"Audio samples loaded: {total_samples} samples")
             
-            # Step 4: Create structured payload
-            logger.info("Step 4: Creating structured payload")
+            # Step 4: Create structured payload with embedded metadata
+            logger.info("Step 4: Creating structured payload with embedded metadata")
             payload_dict = payload_serializer.create_payload(
                 encrypted_data=encrypted_data,
-                algorithm=algorithm
+                salt=salt,
+                iv=iv,
+                algorithm=algorithm,
+                kdf=kdf
             )
             payload_binary = payload_serializer.serialize_to_binary(payload_dict)
             payload_size = len(payload_binary)
@@ -355,6 +366,13 @@ class AudioSteganographyService:
                 logger.error(f"Platform signature verification failed: {e}")
                 # Return error response instead of raising
                 processing_time = time.time() - start_time
+                
+                # Calculate capacity statistics even for error response
+                total_bits_extracted = extract_stats['totalBitsExtracted']
+                capacity_info = audio_lsb_embedder.calculate_capacity(total_samples)
+                capacity_remaining = capacity_info['availableCapacityBytes'] * 8 - total_bits_extracted
+                capacity_used_percent = (total_bits_extracted / (capacity_info['availableCapacityBytes'] * 8)) * 100 if capacity_info['availableCapacityBytes'] > 0 else 0
+                
                 return {
                     'success': False,
                     'error': e.message,
@@ -365,7 +383,12 @@ class AudioSteganographyService:
                         'sampleRate': metadata['sampleRate'],
                         'bitDepth': metadata['bitsPerSample'],
                         'totalSamples': total_samples,
-                        'extractionMethod': 'Randomized WAV LSB',
+                        'payloadSize': extract_stats['payloadSize'],
+                        'headerSize': extract_stats['headerSize'],
+                        'totalBitsEmbedded': total_bits_extracted,
+                        'capacityRemaining': capacity_remaining,
+                        'capacityUsedPercent': round(capacity_used_percent, 2),
+                        'embeddingMethod': 'Randomized WAV LSB',
                         'processingTime': round(processing_time, 3)
                     }
                 }
@@ -374,6 +397,21 @@ class AudioSteganographyService:
             logger.info("Step 4: Deserializing payload")
             payload_dict = payload_deserializer.deserialize_from_binary(payload_binary)
             encrypted_data = payload_deserializer.extract_encrypted_data(payload_dict)
+            
+            # Extract metadata for password-only decryption (version 2.0+)
+            payload_version = payload_dict.get('version', '1.0')
+            kdf = payload_deserializer.extract_kdf(payload_dict)
+            
+            # Try to extract salt and iv (will raise exception for legacy version 1.0)
+            salt = None
+            iv = None
+            try:
+                salt = payload_deserializer.extract_salt(payload_dict)
+                iv = payload_deserializer.extract_iv(payload_dict)
+                logger.info(f"Extracted encryption metadata from payload version {payload_version}")
+            except ValueError as e:
+                logger.warning(f"Could not extract encryption metadata: {e}")
+                # This is expected for legacy version 1.0 payloads
             
             # Calculate processing time
             processing_time = time.time() - start_time
@@ -395,7 +433,10 @@ class AudioSteganographyService:
             response = {
                 'encryptedData': encrypted_data,
                 'algorithm': payload_dict.get('algorithm'),
-                'version': payload_dict.get('version'),
+                'kdf': kdf,
+                'salt': salt,
+                'iv': iv,
+                'version': payload_version,
                 'timestamp': payload_dict.get('timestamp'),
                 'statistics': {
                     'duration': metadata['duration'],

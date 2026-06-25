@@ -92,13 +92,15 @@ class EdgeLSBEmbedder:
         try:
             logger.info(f"Starting embedding process for: {image_path}")
             
-            # Load image
-            image = cv2.imread(image_path)
+            # Load image preserving alpha channel
+            image = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
             if image is None:
                 raise IOError(f"Failed to load image: {image_path}")
             
             height, width = image.shape[:2]
-            logger.info(f"Image loaded: {width}x{height}")
+            channels = image.shape[2] if len(image.shape) == 3 else 1
+            has_alpha = channels == 4
+            logger.info(f"Image loaded: {width}x{height}, channels: {channels}, has_alpha: {has_alpha}")
             
             # Calculate required capacity
             payload_size_bits = len(payload) * 8
@@ -126,10 +128,11 @@ class EdgeLSBEmbedder:
             stego_image = self._embed_data(
                 image,
                 payload,
-                edge_coordinates
+                edge_coordinates,
+                has_alpha
             )
             
-            # Save stego image
+            # Save stego image with balanced compression
             import tempfile
             import os
             
@@ -140,8 +143,9 @@ class EdgeLSBEmbedder:
             stego_path = temp_file.name
             temp_file.close()
             
-            cv2.imwrite(stego_path, stego_image)
-            logger.info(f"Stego image saved: {stego_path}")
+            # Save with PNG compression level 6 for better performance
+            cv2.imwrite(stego_path, stego_image, [cv2.IMWRITE_PNG_COMPRESSION, 6])
+            logger.info(f"Stego image saved with compression level 6: {stego_path}")
             
             # Calculate statistics
             stats = {
@@ -168,18 +172,21 @@ class EdgeLSBEmbedder:
         self,
         image: np.ndarray,
         payload: bytes,
-        edge_coordinates: list
+        edge_coordinates: list,
+        has_alpha: bool = False
     ) -> np.ndarray:
         """
         Internal method to embed data into image pixels.
         
         Parameters:
         image (np.ndarray):
-            Image array (BGR format).
+            Image array (BGR or BGRA format).
         payload (bytes):
             Binary payload data to embed.
         edge_coordinates (list):
             List of (row, col) tuples for edge pixels.
+        has_alpha (bool):
+            Whether the image has an alpha channel.
             
         Returns:
         np.ndarray: Modified image array with embedded data.
@@ -202,11 +209,12 @@ class EdgeLSBEmbedder:
             if bit_index >= len(bit_stream):
                 break
             
-            # Get pixel (BGR format)
+            # Get pixel (BGR or BGRA format)
             pixel = stego_image[row, col]
             
-            # Embed up to 3 bits (one per channel)
-            for channel in range(3):  # B, G, R
+            # Embed up to 3 bits (one per RGB channel)
+            # Never modify the alpha channel to preserve transparency
+            for channel in range(3):  # B, G, R (skip alpha if present)
                 if bit_index >= len(bit_stream):
                     break
                 
@@ -217,7 +225,7 @@ class EdgeLSBEmbedder:
             # Update pixel in image
             stego_image[row, col] = pixel
         
-        logger.info(f"Embedded {bit_index} bits into {len(edge_coordinates)} edge pixels")
+        logger.info(f"Embedded {bit_index} bits into {len(edge_coordinates)} edge pixels (alpha preserved: {has_alpha})")
         
         return stego_image
     

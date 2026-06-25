@@ -28,7 +28,10 @@ router = APIRouter(prefix="/video", tags=["video-steganography"])
 async def embed_message(
     video: UploadFile = File(..., description="Video file to embed message into"),
     encryptedMessage: str = Form(..., description="Base64 encoded encrypted message"),
+    salt: str = Form(..., description="Base64 encoded salt for key derivation"),
+    iv: str = Form(..., description="Base64 encoded IV for encryption"),
     algorithm: str = Form(default="AES-256-GCM", description="Encryption algorithm used"),
+    kdf: str = Form(default="Argon2id", description="Key derivation function used"),
     frameSelectionStrategy: str = Form(default="fixed_interval", description="Frame selection strategy"),
     frameInterval: int = Form(default=10, description="Interval for fixed interval selection")
 ):
@@ -37,17 +40,20 @@ async def embed_message(
     
     This endpoint:
     1. Accepts a video file (MP4, AVI, MOV)
-    2. Accepts encrypted message from encryption service
+    2. Accepts encrypted message, salt, and iv from encryption service
     3. Converts video to MP4 if needed
     4. Extracts frames and selects embedding frames
-    5. Embeds encrypted message using DCT coefficients
+    5. Embeds encrypted message with metadata using DCT coefficients
     6. Rebuilds video with preserved audio
     7. Returns stego video information and statistics
     
     Args:
         video: Video file to embed message into
         encryptedMessage: Base64 encoded encrypted message
+        salt: Base64 encoded salt for key derivation
+        iv: Base64 encoded IV for encryption
         algorithm: Encryption algorithm used (default: AES-256-GCM)
+        kdf: Key derivation function used (default: Argon2id)
         frameSelectionStrategy: Frame selection strategy (default: fixed_interval)
         frameInterval: Interval for fixed interval selection (default: 10)
         
@@ -87,7 +93,10 @@ async def embed_message(
         result = video_steganography_service.embed_message(
             video_path=temp_video_path.name,
             encrypted_data=encryptedMessage,
+            salt=salt,
+            iv=iv,
             algorithm=algorithm,
+            kdf=kdf,
             frame_selection_strategy=frameSelectionStrategy,
             frame_interval=frameInterval
         )
@@ -192,6 +201,9 @@ async def extract_message(
             success=True,
             encryptedData=result['encryptedData'],
             algorithm=result['algorithm'],
+            kdf=result.get('kdf', 'Argon2id'),
+            salt=result.get('salt'),
+            iv=result.get('iv'),
             version=result['version'],
             timestamp=result['timestamp'],
             statistics=result['statistics']

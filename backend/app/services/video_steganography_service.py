@@ -74,7 +74,10 @@ class VideoSteganographyService:
         self,
         video_path: str,
         encrypted_data: str,
+        salt: str,
+        iv: str,
         algorithm: str = "AES-256-GCM",
+        kdf: str = "Argon2id",
         frame_selection_strategy: str = "fixed_interval",
         frame_interval: int = 10
     ) -> Dict:
@@ -98,6 +101,10 @@ class VideoSteganographyService:
             Path to the uploaded video file.
         encrypted_data (str):
             Base64-encoded encrypted message from encryption service.
+        salt (str):
+            Base64-encoded salt for key derivation.
+        iv (str):
+            Base64-encoded IV for encryption.
         algorithm (str):
             Encryption algorithm used (default: AES-256-GCM).
         frame_selection_strategy (str):
@@ -161,11 +168,14 @@ class VideoSteganographyService:
             total_frames = len(frame_paths)
             logger.info(f"Extracted {total_frames} frames")
             
-            # Step 5: Create structured payload
-            logger.info("Step 5: Creating structured payload")
+            # Step 5: Create structured payload with embedded metadata
+            logger.info("Step 5: Creating structured payload with embedded metadata")
             payload_dict = payload_serializer.create_payload(
                 encrypted_data=encrypted_data,
-                algorithm=algorithm
+                salt=salt,
+                iv=iv,
+                algorithm=algorithm,
+                kdf=kdf
             )
             payload_binary = payload_serializer.serialize_to_binary(payload_dict)
             payload_size = len(payload_binary)
@@ -425,15 +435,38 @@ class VideoSteganographyService:
                 frame_extractor.cleanup_frames(frame_paths)
                 # Return error response instead of raising
                 processing_time = time.time() - start_time
+                
+                # Calculate capacity statistics even for error response
+                frame_width = extract_stats['frameWidth'] if extract_stats else 0
+                frame_height = extract_stats['frameHeight'] if extract_stats else 0
+                total_bits_extracted = extract_stats['totalBitsExtracted'] if extract_stats else 0
+                frame_capacity_bytes = frame_selector.calculate_frame_capacity(
+                    frame_width,
+                    frame_height,
+                    coefficient_count=15,
+                    bits_per_coefficient=1
+                )
+                total_capacity_bits = (frame_capacity_bytes * 8) * total_frames
+                capacity_remaining = total_capacity_bits - total_bits_extracted
+                capacity_used_percent = (total_bits_extracted / total_capacity_bits) * 100 if total_capacity_bits > 0 else 0
+                
                 return {
                     'success': False,
                     'error': e.message,
                     'errorType': type(e).__name__,
                     'statistics': {
-                        'videoWidth': extract_stats['frameWidth'] if extract_stats else 0,
-                        'videoHeight': extract_stats['frameHeight'] if extract_stats else 0,
+                        'videoWidth': frame_width,
+                        'videoHeight': frame_height,
                         'totalFrames': total_frames,
-                        'extractionMethod': 'DCT-Based Block Steganography',
+                        'selectedFrames': total_frames,
+                        'frameSelectionStrategy': 'all_frames',
+                        'frameInterval': 1,
+                        'payloadSize': extract_stats['payloadSize'] if extract_stats else 0,
+                        'totalBitsEmbedded': total_bits_extracted,
+                        'capacityRemaining': capacity_remaining,
+                        'capacityUsedPercent': round(capacity_used_percent, 2),
+                        'embeddingMethod': 'DCT-Based Block Steganography',
+                        'audioPreserved': False,
                         'processingTime': round(processing_time, 3)
                     }
                 }
@@ -443,26 +476,61 @@ class VideoSteganographyService:
             payload_dict = payload_deserializer.deserialize_from_binary(payload_binary)
             encrypted_data = payload_deserializer.extract_encrypted_data(payload_dict)
             
+            # Extract metadata for password-only decryption (version 2.0+)
+            payload_version = payload_dict.get('version', '1.0')
+            kdf = payload_deserializer.extract_kdf(payload_dict)
+            
+            # Try to extract salt and iv (will raise exception for legacy version 1.0)
+            salt = None
+            iv = None
+            try:
+                salt = payload_deserializer.extract_salt(payload_dict)
+                iv = payload_deserializer.extract_iv(payload_dict)
+                logger.info(f"Extracted encryption metadata from payload version {payload_version}")
+            except ValueError as e:
+                logger.warning(f"Could not extract encryption metadata: {e}")
+                # This is expected for legacy version 1.0 payloads
+            
             # Cleanup frames
             frame_extractor.cleanup_frames(frame_paths)
             
             # Calculate processing time
             processing_time = time.time() - start_time
             
+            # Calculate capacity statistics for extraction
+            total_bits_extracted = extract_stats['totalBitsExtracted']
+            frame_capacity_bytes = frame_selector.calculate_frame_capacity(
+                frame_width,
+                frame_height,
+                coefficient_count=15,
+                bits_per_coefficient=1
+            )
+            total_capacity_bits = (frame_capacity_bytes * 8) * total_frames
+            capacity_remaining = total_capacity_bits - total_bits_extracted
+            capacity_used_percent = (total_bits_extracted / total_capacity_bits) * 100 if total_capacity_bits > 0 else 0
+            
             # Prepare response
             response = {
                 'encryptedData': encrypted_data,
                 'algorithm': payload_dict.get('algorithm'),
-                'version': payload_dict.get('version'),
+                'kdf': kdf,
+                'salt': salt,
+                'iv': iv,
+                'version': payload_version,
                 'timestamp': payload_dict.get('timestamp'),
                 'statistics': {
                     'videoWidth': extract_stats['frameWidth'],
                     'videoHeight': extract_stats['frameHeight'],
                     'totalFrames': total_frames,
-                    'totalBlocks': extract_stats['totalBlocks'],
+                    'selectedFrames': total_frames,  # All frames used for extraction
+                    'frameSelectionStrategy': 'all_frames',
+                    'frameInterval': 1,
                     'payloadSize': extract_stats['payloadSize'],
-                    'totalBitsExtracted': extract_stats['totalBitsExtracted'],
-                    'extractionMethod': 'DCT-Based Block Steganography',
+                    'totalBitsEmbedded': total_bits_extracted,
+                    'capacityRemaining': capacity_remaining,
+                    'capacityUsedPercent': round(capacity_used_percent, 2),
+                    'embeddingMethod': 'DCT-Based Block Steganography',
+                    'audioPreserved': False,  # Extraction doesn't preserve audio info
                     'processingTime': round(processing_time, 3),
                     # Development debug information
                     'debug': {

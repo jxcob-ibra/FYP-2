@@ -10,12 +10,16 @@ Why Structured Payload:
 - Stores timestamp for audit trail
 - Enables validation during extraction
 - Facilitates future extensions (video, audio steganography)
+- Embeds all encryption metadata for password-only extraction
 
-Payload Structure:
+Payload Structure (Version 2.0):
 {
-    "version": "1.0",
+    "version": "2.0",
     "algorithm": "AES-256-GCM",
+    "kdf": "Argon2id",
     "timestamp": "ISO-8601 timestamp",
+    "salt": "base64 encoded salt",
+    "iv": "base64 encoded IV",
     "encryptedData": "base64 encoded encrypted message"
 }
 
@@ -39,19 +43,24 @@ class PayloadSerializer:
     - Includes metadata for validation and debugging
     - Enables version control for future changes
     - Facilitates extraction with proper validation
+    - Embeds all encryption metadata for password-only extraction
     
     Security Considerations:
     - Payload is JSON-encoded for easy parsing
     - Encrypted data is base64-encoded for binary safety
+    - Salt and IV are embedded in payload for automatic recovery
     - Timestamp provides audit trail
     - Version field enables backward compatibility
     """
     
     # Current payload version
-    PAYLOAD_VERSION = "1.0"
+    PAYLOAD_VERSION = "2.0"
     
     # Default encryption algorithm
     DEFAULT_ALGORITHM = "AES-256-GCM"
+    
+    # Default key derivation function
+    DEFAULT_KDF = "Argon2id"
     
     def __init__(self):
         """Initialize the payload serializer."""
@@ -60,7 +69,10 @@ class PayloadSerializer:
     def create_payload(
         self,
         encrypted_data: str,
+        salt: str,
+        iv: str,
         algorithm: str = None,
+        kdf: str = None,
         version: str = None
     ) -> Dict[str, Any]:
         """
@@ -68,15 +80,22 @@ class PayloadSerializer:
         
         This method:
         1. Creates a dictionary with metadata
-        2. Includes version, algorithm, timestamp
-        3. Adds the encrypted data
-        4. Returns the structured payload
+        2. Includes version, algorithm, kdf, timestamp
+        3. Embeds salt and iv for automatic recovery
+        4. Adds the encrypted data
+        5. Returns the structured payload
         
         Parameters:
         encrypted_data (str):
             Base64-encoded encrypted message from encryption service.
+        salt (str):
+            Base64-encoded salt for key derivation.
+        iv (str):
+            Base64-encoded IV for encryption.
         algorithm (str, optional):
             Encryption algorithm used (default: AES-256-GCM).
+        kdf (str, optional):
+            Key derivation function used (default: Argon2id).
         version (str, optional):
             Payload version (default: current version).
             
@@ -84,18 +103,22 @@ class PayloadSerializer:
         Dict[str, Any]: Structured payload dictionary.
         """
         try:
-            logger.info("Creating structured payload")
+            logger.info("Creating structured payload with embedded metadata")
             
             payload = {
                 "version": version or self.PAYLOAD_VERSION,
                 "algorithm": algorithm or self.DEFAULT_ALGORITHM,
+                "kdf": kdf or self.DEFAULT_KDF,
                 "timestamp": datetime.utcnow().isoformat() + "Z",
+                "salt": salt,
+                "iv": iv,
                 "encryptedData": encrypted_data
             }
             
             logger.info(
                 f"Payload created: version={payload['version']}, "
-                f"algorithm={payload['algorithm']}"
+                f"algorithm={payload['algorithm']}, "
+                f"kdf={payload['kdf']}"
             )
             
             return payload

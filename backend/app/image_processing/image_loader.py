@@ -55,15 +55,15 @@ class ImageLoader:
         
         This method:
         1. Loads the image using OpenCV
-        2. Ensures it's in BGR format (OpenCV default)
-        3. Returns the image array
+        2. Preserves alpha channel if present (IMREAD_UNCHANGED)
+        3. Returns the image array (BGR or BGRA format)
         
         Parameters:
         image_path (str):
             Path to the PNG image file.
             
         Returns:
-        np.ndarray: Image array in BGR format.
+        np.ndarray: Image array in BGR or BGRA format.
             
         Raises:
         IOError: If image cannot be loaded.
@@ -71,14 +71,15 @@ class ImageLoader:
         try:
             logger.info(f"Loading image: {image_path}")
             
-            # Load image using OpenCV
-            image = cv2.imread(image_path)
+            # Load image using OpenCV with IMREAD_UNCHANGED to preserve alpha channel
+            image = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
             
             if image is None:
                 raise IOError(f"Failed to load image: {image_path}")
             
             height, width = image.shape[:2]
-            logger.info(f"Image loaded: {width}x{height}, shape: {image.shape}")
+            channels = image.shape[2] if len(image.shape) == 3 else 1
+            logger.info(f"Image loaded: {width}x{height}, shape: {image.shape}, channels: {channels}")
             
             return image
             

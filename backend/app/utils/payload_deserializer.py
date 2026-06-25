@@ -10,7 +10,18 @@ Why Deserialization is Separate:
 - Makes the codebase more maintainable
 - Enables future extensions without modifying serializer
 
-Payload Structure:
+Payload Structure (Version 2.0):
+{
+    "version": "2.0",
+    "algorithm": "AES-256-GCM",
+    "kdf": "Argon2id",
+    "timestamp": "ISO-8601 timestamp",
+    "salt": "base64 encoded salt",
+    "iv": "base64 encoded IV",
+    "encryptedData": "base64 encoded encrypted message"
+}
+
+Legacy Payload Structure (Version 1.0):
 {
     "version": "1.0",
     "algorithm": "AES-256-GCM",
@@ -35,6 +46,7 @@ class PayloadDeserializer:
     - Validates payload structure during extraction
     - Handles errors gracefully with clear messages
     - Enables version checking for backward compatibility
+    - Automatically extracts encryption metadata for password-only decryption
     
     Security Considerations:
     - Validates all required fields are present
@@ -44,8 +56,8 @@ class PayloadDeserializer:
     - Logs all deserialization attempts for audit trail
     """
     
-    # Current supported payload version
-    SUPPORTED_VERSIONS = ["1.0"]
+    # Current supported payload versions
+    SUPPORTED_VERSIONS = ["1.0", "2.0"]
     
     def __init__(self):
         """Initialize the payload deserializer."""
@@ -113,6 +125,7 @@ class PayloadDeserializer:
         Validate the structure of a deserialized payload.
         
         This ensures all required fields are present and have correct types.
+        Supports both version 1.0 (legacy) and 2.0 (current) payload structures.
         
         Parameters:
         payload (Dict[str, Any]):
@@ -121,12 +134,23 @@ class PayloadDeserializer:
         Raises:
         ValueError: If payload is missing required fields or has invalid types.
         """
+        version = payload.get('version', '1.0')
+        
+        # Base required fields for all versions
         required_fields = {
             'version': str,
             'algorithm': str,
             'timestamp': str,
             'encryptedData': str
         }
+        
+        # Additional required fields for version 2.0+
+        if version == "2.0":
+            required_fields.update({
+                'kdf': str,
+                'salt': str,
+                'iv': str
+            })
         
         for field, expected_type in required_fields.items():
             if field not in payload:
@@ -138,7 +162,7 @@ class PayloadDeserializer:
                     f"got {type(payload[field]).__name__}"
                 )
         
-        logger.info("Payload structure validation passed")
+        logger.info(f"Payload structure validation passed for version {version}")
     
     def _validate_version(self, version: str) -> None:
         """
@@ -218,6 +242,79 @@ class PayloadDeserializer:
         timestamp = payload.get('timestamp', '')
         logger.info(f"Extracted timestamp: {timestamp}")
         return timestamp
+    
+    def extract_salt(self, payload: Dict[str, Any]) -> str:
+        """
+        Extract the salt from a validated payload (version 2.0+).
+        
+        Parameters:
+        payload (Dict[str, Any]):
+            Deserialized and validated payload dictionary.
+            
+        Returns:
+        str: Base64-encoded salt.
+            
+        Raises:
+        ValueError: If salt is not present in payload (legacy version).
+        """
+        version = payload.get('version', '1.0')
+        
+        if version == "1.0":
+            raise ValueError(
+                "Legacy payload version 1.0 does not contain embedded salt. "
+                "Please provide salt manually."
+            )
+        
+        salt = payload.get('salt', '')
+        logger.info(f"Extracted salt: {len(salt)} characters")
+        return salt
+    
+    def extract_iv(self, payload: Dict[str, Any]) -> str:
+        """
+        Extract the IV from a validated payload (version 2.0+).
+        
+        Parameters:
+        payload (Dict[str, Any]):
+            Deserialized and validated payload dictionary.
+            
+        Returns:
+        str: Base64-encoded IV.
+            
+        Raises:
+        ValueError: If IV is not present in payload (legacy version).
+        """
+        version = payload.get('version', '1.0')
+        
+        if version == "1.0":
+            raise ValueError(
+                "Legacy payload version 1.0 does not contain embedded IV. "
+                "Please provide IV manually."
+            )
+        
+        iv = payload.get('iv', '')
+        logger.info(f"Extracted IV: {len(iv)} characters")
+        return iv
+    
+    def extract_kdf(self, payload: Dict[str, Any]) -> str:
+        """
+        Extract the key derivation function from a validated payload (version 2.0+).
+        
+        Parameters:
+        payload (Dict[str, Any]):
+            Deserialized and validated payload dictionary.
+            
+        Returns:
+        str: Key derivation function name.
+        """
+        version = payload.get('version', '1.0')
+        
+        if version == "1.0":
+            # Legacy version defaults to Argon2id
+            return "Argon2id"
+        
+        kdf = payload.get('kdf', 'Argon2id')
+        logger.info(f"Extracted KDF: {kdf}")
+        return kdf
     
     def get_payload_summary(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         """

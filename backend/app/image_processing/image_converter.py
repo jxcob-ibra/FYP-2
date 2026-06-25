@@ -126,10 +126,19 @@ class ImageConverter:
             
             # Open the image
             with Image.open(file_path) as img:
-                # Convert to RGB if necessary (for RGBA or other modes)
+                original_mode = img.mode
+                logger.info(f"Original image mode: {original_mode}")
+                
+                # Preserve RGBA mode for transparency
+                # Only convert if mode is not RGB or RGBA
                 if img.mode not in ('RGB', 'RGBA'):
-                    img = img.convert('RGB')
-                    logger.info(f"Converted image mode to RGB")
+                    # For modes like P, LA, etc., convert to RGBA to preserve transparency
+                    if 'A' in img.mode or img.mode == 'P':
+                        img = img.convert('RGBA')
+                        logger.info(f"Converted image mode to RGBA to preserve transparency")
+                    else:
+                        img = img.convert('RGB')
+                        logger.info(f"Converted image mode to RGB")
                 
                 # Create temporary file for PNG output
                 temp_file = tempfile.NamedTemporaryFile(
@@ -139,9 +148,9 @@ class ImageConverter:
                 temp_path = temp_file.name
                 temp_file.close()
                 
-                # Save as PNG
-                img.save(temp_path, format=self.OUTPUT_FORMAT)
-                logger.info(f"Image converted to PNG: {temp_path}")
+                # Save as PNG with balanced compression (level 6 for better performance)
+                img.save(temp_path, format=self.OUTPUT_FORMAT, compress_level=6)
+                logger.info(f"Image converted to PNG with compression level 6: {temp_path}")
                 
                 return temp_path, original_format
                 

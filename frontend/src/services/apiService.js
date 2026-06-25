@@ -133,17 +133,23 @@ export function getApiBaseUrl() {
  * Embed encrypted message into an image using steganography
  * @param {File} imageFile - Image file to embed message into
  * @param {string} encryptedMessage - Base64 encoded encrypted message
+ * @param {string} salt - Base64 encoded salt for key derivation
+ * @param {string} iv - Base64 encoded IV for encryption
  * @param {string} algorithm - Encryption algorithm used (default: AES-256-GCM)
+ * @param {string} kdf - Key derivation function used (default: Argon2id)
  * @returns {Promise<object>} Embed response with stego image information
  */
-export async function embedMessage(imageFile, encryptedMessage, algorithm = 'AES-256-GCM') {
+export async function embedMessage(imageFile, encryptedMessage, salt, iv, algorithm = 'AES-256-GCM', kdf = 'Argon2id') {
   const startTime = performance.now();
   
   try {
     const formData = new FormData();
     formData.append('image', imageFile);
     formData.append('encryptedMessage', encryptedMessage);
+    formData.append('salt', salt);
+    formData.append('iv', iv);
     formData.append('algorithm', algorithm);
+    formData.append('kdf', kdf);
     
     const response = await fetch(`${API_BASE_URL}/api/steganography/embed`, {
       method: 'POST',

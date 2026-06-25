@@ -81,20 +81,22 @@ class EdgeLSBExtractor:
         try:
             logger.info(f"Starting extraction process for: {image_path}")
             
-            # Load stego image
-            image = cv2.imread(image_path)
+            # Load stego image preserving alpha channel
+            image = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
             if image is None:
                 raise IOError(f"Failed to load image: {image_path}")
             
             height, width = image.shape[:2]
-            logger.info(f"Stego image loaded: {width}x{height}")
+            channels = image.shape[2] if len(image.shape) == 3 else 1
+            has_alpha = channels == 4
+            logger.info(f"Stego image loaded: {width}x{height}, channels: {channels}, has_alpha: {has_alpha}")
             
-            # Extract header (payload length)
-            header_bits = self._extract_bits(
-                image,
-                edge_coordinates,
-                self.HEADER_SIZE * 8
-            )
+            # Extract all available bits from edge pixels (matching embedder behavior)
+            max_possible_bits = len(edge_coordinates) * self.BITS_PER_PIXEL
+            all_bits = self._extract_bits(image, edge_coordinates, max_possible_bits)
+            
+            # Extract header (payload length) from first 32 bits
+            header_bits = all_bits[:self.HEADER_SIZE * 8]
             header_bytes = self._bits_to_bytes(header_bits)
             payload_length = struct.unpack('>I', header_bytes)[0]
             
@@ -107,12 +109,10 @@ class EdgeLSBExtractor:
                     f"Image may be corrupted or not contain hidden data."
                 )
             
-            # Extract payload data
-            payload_bits = self._extract_bits(
-                image,
-                edge_coordinates[self.HEADER_SIZE * 8 // self.BITS_PER_PIXEL:],
-                payload_length * 8
-            )
+            # Extract payload data from remaining bits (after header)
+            payload_start_bit = self.HEADER_SIZE * 8
+            payload_end_bit = payload_start_bit + (payload_length * 8)
+            payload_bits = all_bits[payload_start_bit:payload_end_bit]
             payload = self._bits_to_bytes(payload_bits)
             
             logger.info(f"Extracted payload: {len(payload)} bytes")
@@ -147,7 +147,7 @@ class EdgeLSBExtractor:
         
         Parameters:
         image (np.ndarray):
-            Image array (BGR format).
+            Image array (BGR or BGRA format).
         edge_coordinates (list):
             List of (row, col) tuples for edge pixels.
         num_bits (int):
@@ -163,11 +163,12 @@ class EdgeLSBExtractor:
             if bit_index >= num_bits:
                 break
             
-            # Get pixel (BGR format)
+            # Get pixel (BGR or BGRA format)
             pixel = image[row, col]
             
-            # Extract up to 3 bits (one per channel)
-            for channel in range(3):  # B, G, R
+            # Extract up to 3 bits (one per RGB channel)
+            # Never read from alpha channel to match embedder behavior
+            for channel in range(3):  # B, G, R (skip alpha if present)
                 if bit_index >= num_bits:
                     break
                 

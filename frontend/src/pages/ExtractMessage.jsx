@@ -5,15 +5,11 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import FileUpload from '../components/ui/FileUpload';
 import PasswordInput from '../components/ui/PasswordInput';
-import DebugPanel from '../components/ui/DebugPanel';
 import { decryptMessage, extractMessage, encryptionService } from '../services';
 
 const ExtractMessage = () => {
   const [file, setFile] = useState(null);
   const [password, setPassword] = useState('');
-  const [ciphertext, setCiphertext] = useState('');
-  const [salt, setSalt] = useState('');
-  const [iv, setIv] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedMessage, setExtractedMessage] = useState('');
   const [showResult, setShowResult] = useState(false);
@@ -40,16 +36,15 @@ const ExtractMessage = () => {
       setStegoData(stegoResponse);
       
       // Step 2: Decrypt the extracted encrypted message
-      // Note: The stegoResponse contains encryptedData, but we need salt and iv for decryption
-      // For now, we'll use the manually entered salt and iv if available
-      // In a production system, these would be embedded in the payload or stored separately
+      // The stegoResponse contains encryptedData, salt, and iv (embedded in payload version 2.0+)
+      const { encryptedData, salt, iv } = stegoResponse;
       
       if (!salt || !iv) {
-        throw new Error('Salt and IV are required for decryption. Please enter them from the original encryption.');
+        throw new Error('This media was encrypted with an older version. Please provide salt and IV manually.');
       }
       
       const decryptResponse = await decryptMessage(
-        stegoResponse.encryptedData,
+        encryptedData,
         password,
         salt,
         iv
@@ -65,7 +60,7 @@ const ExtractMessage = () => {
       // Prepare debug information
       const debugInfo = encryptionService.generateDebugInfo({
         ...decryptResponse,
-        ciphertext: stegoResponse.encryptedData,
+        ciphertext: encryptedData,
         salt,
         iv,
         originalMessage: decryptResponse.message
@@ -151,48 +146,6 @@ const ExtractMessage = () => {
               </Card>
             </motion.div>
 
-            {/* Step 3: Enter Encryption Data */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.3 }}
-            >
-              <Card className="card-step border-cyber-purple/30">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-cyber-purple/20 flex items-center justify-center">
-                    <span className="text-cyber-purple font-bold">3</span>
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-semibold text-white">Enter Encryption Data</h2>
-                    <p className="text-cyber-purple/70 text-xs">Required for decryption (salt and IV from original encryption)</p>
-                  </div>
-                </div>
-                
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Salt</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      value={salt}
-                      onChange={(e) => setSalt(e.target.value)}
-                      placeholder="Paste the salt from encryption output"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">IV</label>
-                    <input
-                      type="text"
-                      className="input-field"
-                      value={iv}
-                      onChange={(e) => setIv(e.target.value)}
-                      placeholder="Paste the IV from encryption output"
-                    />
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
 
             {/* Error Display */}
             {error && (
@@ -210,16 +163,16 @@ const ExtractMessage = () => {
               </motion.div>
             )}
 
-            {/* Step 4: Extract Button */}
+            {/* Step 3: Extract Button */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
+              transition={{ delay: 0.3 }}
               className="flex justify-center"
             >
               <Button
                 onClick={handleExtract}
-                disabled={!file || !password || !salt || !iv || isProcessing}
+                disabled={!file || !password || isProcessing}
                 className="w-full md:w-auto px-12 py-4 text-lg"
               >
                 {isProcessing ? (
@@ -254,8 +207,8 @@ const ExtractMessage = () => {
                   <div>
                     <h3 className="text-white font-semibold mb-2">Security Note</h3>
                     <p className="text-gray-400 text-sm">
-                      The extraction process uses AES-256 decryption to reveal your hidden message. 
-                      Make sure you have the correct password - incorrect passwords will not reveal the message.
+                      The extraction process automatically recovers encryption metadata from the embedded payload. 
+                      Only your password is required to decrypt the hidden message. Incorrect passwords will not reveal the message.
                     </p>
                   </div>
                 </div>
@@ -312,7 +265,9 @@ const ExtractMessage = () => {
                 </div>
                 <div className="glass p-4 rounded-xl">
                   <div className="text-sm text-gray-400 mb-1">Algorithm</div>
-                  <div className="text-white font-medium">{stegoData?.algorithm || 'AES-256-GCM'}</div>
+                  <div className="text-white font-medium">
+                    {typeof stegoData?.algorithm === 'string' ? stegoData.algorithm : 'AES-256-GCM'}
+                  </div>
                 </div>
                 <div className="glass p-4 rounded-xl">
                   <div className="text-sm text-gray-400 mb-1">Status</div>
@@ -351,20 +306,6 @@ const ExtractMessage = () => {
                 </div>
               )}
 
-              {/* Debug Panel */}
-              {decryptionData && <DebugPanel data={decryptionData} isOpen={true} />}
-              {stegoData && (
-                <DebugPanel 
-                  data={{
-                    ...stegoData.statistics,
-                    extractionMethod: stegoData.statistics?.extractionMethod,
-                    edgeDetectionMethod: stegoData.statistics?.edgeDetectionMethod
-                  }} 
-                  isOpen={true}
-                  title="Steganography Debug Information"
-                />
-              )}
-
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button
                   variant="secondary"
@@ -372,9 +313,6 @@ const ExtractMessage = () => {
                     setShowResult(false);
                     setFile(null);
                     setPassword('');
-                    setCiphertext('');
-                    setSalt('');
-                    setIv('');
                     setExtractedMessage('');
                     setError('');
                     setDecryptionData(null);

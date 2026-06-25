@@ -62,6 +62,31 @@ class DecryptRequest(BaseModel):
     )
 
 
+class ExtractDecryptRequest(BaseModel):
+    """Request schema for password-only decryption after extraction."""
+    
+    encryptedData: str = Field(
+        ...,
+        description="Base64 encoded encrypted message from extraction",
+        min_length=1
+    )
+    password: str = Field(
+        ...,
+        description="User password for key derivation",
+        min_length=1
+    )
+    salt: str = Field(
+        ...,
+        description="Base64 encoded salt from extraction",
+        min_length=1
+    )
+    iv: str = Field(
+        ...,
+        description="Base64 encoded IV from extraction",
+        min_length=1
+    )
+
+
 class DecryptResponse(BaseModel):
     """Response schema for decryption endpoint."""
     
@@ -120,6 +145,9 @@ class ExtractResponse(BaseModel):
     success: bool = Field(default=True)
     encryptedData: str = Field(..., description="Base64 encoded encrypted message")
     algorithm: str = Field(default="AES-256-GCM", description="Encryption algorithm used")
+    kdf: str = Field(default="Argon2id", description="Key derivation function used")
+    salt: Optional[str] = Field(None, description="Base64 encoded salt (embedded in payload version 2.0+)")
+    iv: Optional[str] = Field(None, description="Base64 encoded IV (embedded in payload version 2.0+)")
     version: str = Field(..., description="Payload version")
     timestamp: str = Field(..., description="Payload timestamp")
     statistics: SteganographyStatistics = Field(..., description="Extraction statistics")
@@ -163,6 +191,9 @@ class VideoExtractResponse(BaseModel):
     success: bool = Field(default=True)
     encryptedData: str = Field(..., description="Base64 encoded encrypted message")
     algorithm: str = Field(default="AES-256-GCM", description="Encryption algorithm used")
+    kdf: str = Field(default="Argon2id", description="Key derivation function used")
+    salt: Optional[str] = Field(None, description="Base64 encoded salt (embedded in payload version 2.0+)")
+    iv: Optional[str] = Field(None, description="Base64 encoded IV (embedded in payload version 2.0+)")
     version: str = Field(..., description="Payload version")
     timestamp: str = Field(..., description="Payload timestamp")
     statistics: VideoSteganographyStatistics = Field(..., description="Extraction statistics")
@@ -211,6 +242,9 @@ class DocumentExtractResponse(BaseModel):
     success: bool = Field(default=True)
     encryptedData: str = Field(..., description="Base64 encoded encrypted message")
     algorithm: str = Field(default="AES-256-GCM", description="Encryption algorithm used")
+    kdf: str = Field(default="Argon2id", description="Key derivation function used")
+    salt: Optional[str] = Field(None, description="Base64 encoded salt (embedded in payload version 2.0+)")
+    iv: Optional[str] = Field(None, description="Base64 encoded IV (embedded in payload version 2.0+)")
     version: str = Field(..., description="Payload version")
     timestamp: str = Field(..., description="Payload timestamp")
     statistics: DocumentSteganographyStatistics = Field(..., description="Extraction statistics")
@@ -253,6 +287,9 @@ class AudioExtractResponse(BaseModel):
     success: bool = Field(default=True)
     encryptedData: str = Field(..., description="Base64 encoded encrypted message")
     algorithm: str = Field(default="AES-256-GCM", description="Encryption algorithm used")
+    kdf: str = Field(default="Argon2id", description="Key derivation function used")
+    salt: Optional[str] = Field(None, description="Base64 encoded salt (embedded in payload version 2.0+)")
+    iv: Optional[str] = Field(None, description="Base64 encoded IV (embedded in payload version 2.0+)")
     version: str = Field(..., description="Payload version")
     timestamp: str = Field(..., description="Payload timestamp")
     statistics: AudioSteganographyStatistics = Field(..., description="Extraction statistics")

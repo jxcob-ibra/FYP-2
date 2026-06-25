@@ -327,7 +327,9 @@ class ImageValidator:
                     'size': img.size,
                     'width': img.width,
                     'height': img.height,
-                    'fileSize': os.path.getsize(file_path)
+                    'fileSize': os.path.getsize(file_path),
+                    'hasTransparency': img.mode in ('RGBA', 'LA', 'PA') or 'transparency' in img.info,
+                    'bands': len(img.getbands()) if hasattr(img, 'getbands') else 0
                 }
             
             logger.info(f"File info retrieved: {info}")

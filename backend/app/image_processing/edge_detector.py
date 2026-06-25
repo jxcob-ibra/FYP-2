@@ -43,8 +43,9 @@ class EdgeDetector:
     
     # Canny edge detection parameters
     # These values are tuned for good edge detection on typical images
-    CANNY_THRESHOLD1 = 50  # Lower threshold for edge linking
-    CANNY_THRESHOLD2 = 150  # Upper threshold for strong edges
+    # Higher thresholds make edge detection more robust to LSB modifications
+    CANNY_THRESHOLD1 = 100  # Lower threshold for edge linking (increased for robustness)
+    CANNY_THRESHOLD2 = 200  # Upper threshold for strong edges (increased for robustness)
     CANNY_APERTURE_SIZE = 3  # Sobel operator aperture size
     
     def __init__(self, threshold1: int = None, threshold2: int = None):
@@ -64,19 +65,24 @@ class EdgeDetector:
             f"{self.threshold1}, {self.threshold2}"
         )
     
-    def detect_edges(self, image_path: str) -> np.ndarray:
+    def detect_edges(self, image_path: str, clear_lsb: bool = False) -> np.ndarray:
         """
         Detect edges in an image using Canny edge detection.
         
         This method:
-        1. Loads the image in grayscale
-        2. Applies Gaussian blur to reduce noise
-        3. Runs Canny edge detection
-        4. Returns binary edge map
+        1. Loads the image preserving alpha channel
+        2. Optionally clears LSBs to make edge detection LSB-invariant
+        3. Converts to grayscale for edge detection
+        4. Applies Gaussian blur to reduce noise
+        5. Runs Canny edge detection
+        6. Returns binary edge map
         
         Parameters:
         image_path (str):
             Path to the PNG image file.
+        clear_lsb (bool):
+            If True, clears LSBs before edge detection for LSB-invariance.
+            This is useful for extraction to match embedding edge detection.
             
         Returns:
         np.ndarray: Binary edge map (255 for edges, 0 for non-edges).
@@ -85,16 +91,40 @@ class EdgeDetector:
         IOError: If image cannot be loaded
         """
         try:
-            logger.info(f"Detecting edges in: {image_path}")
+            logger.info(f"Detecting edges in: {image_path} (clear_lsb={clear_lsb})")
             
-            # Load image in grayscale
-            image = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
+            # Load image preserving alpha channel
+            image = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
             
             if image is None:
                 raise IOError(f"Failed to load image: {image_path}")
             
+            # Clear LSBs if requested (for LSB-invariant edge detection)
+            if clear_lsb and len(image.shape) == 3:
+                # Clear LSB of each channel to make edge detection invariant to LSB modifications
+                # Use in-place operation to avoid unnecessary copy
+                for channel in range(min(3, image.shape[2])):  # Only clear RGB channels, not alpha
+                    image[:, :, channel] = image[:, :, channel] & 0xFE
+                logger.info("Cleared LSBs for LSB-invariant edge detection")
+            
+            # Convert to grayscale for edge detection
+            # If image has alpha channel, use only RGB channels
+            if len(image.shape) == 3 and image.shape[2] == 4:
+                # BGRA image - use only BGR channels for edge detection
+                image_bgr = image[:, :, :3]
+                gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+                logger.info("Edge detection on BGRA image (using BGR channels)")
+            elif len(image.shape) == 3 and image.shape[2] == 3:
+                # BGR image
+                gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+                logger.info("Edge detection on BGR image")
+            else:
+                # Already grayscale
+                gray = image
+                logger.info("Edge detection on grayscale image")
+            
             # Apply Gaussian blur to reduce noise
-            blurred = cv2.GaussianBlur(image, (5, 5), 0)
+            blurred = cv2.GaussianBlur(gray, (5, 5), 0)
             
             # Apply Canny edge detection
             edges = cv2.Canny(

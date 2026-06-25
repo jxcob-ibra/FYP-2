@@ -6,7 +6,6 @@ import Card from '../components/ui/Card';
 import FileUpload from '../components/ui/FileUpload';
 import PasswordInput from '../components/ui/PasswordInput';
 import Textarea from '../components/ui/Textarea';
-import DebugPanel from '../components/ui/DebugPanel';
 import { encryptMessage, embedMessage, encryptionService } from '../services';
 
 const HideMessage = () => {
@@ -60,7 +59,10 @@ const HideMessage = () => {
       const stegoResponse = await embedMessage(
         file,
         encryptionResponse.ciphertext,
-        encryptionResponse.algorithm
+        encryptionResponse.salt,
+        encryptionResponse.iv,
+        encryptionResponse.algorithm,
+        encryptionResponse.kdf
       );
       
       if (!stegoResponse.success) {
@@ -195,41 +197,6 @@ const HideMessage = () => {
               </Card>
             </motion.div>
 
-            {/* Step 4: Security Information */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.4 }}
-            >
-              <Card className="card-step">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-cyber-green/20 flex items-center justify-center">
-                    <span className="text-cyber-green font-bold">4</span>
-                  </div>
-                  <h2 className="text-xl font-semibold text-white">Security Information</h2>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="glass p-4 rounded-xl">
-                    <Shield className="w-6 h-6 text-cyber-accent mb-2" />
-                    <div className="text-sm text-gray-400">Encryption Algorithm</div>
-                    <div className="text-lg font-semibold text-white">AES-256</div>
-                  </div>
-                  <div className="glass p-4 rounded-xl">
-                    <Lock className="w-6 h-6 text-cyber-purple mb-2" />
-                    <div className="text-sm text-gray-400">Steganography Method</div>
-                    <div className="text-lg font-semibold text-white">LSB</div>
-                  </div>
-                  <div className="glass p-4 rounded-xl">
-                    <HardDrive className="w-6 h-6 text-cyber-pink mb-2" />
-                    <div className="text-sm text-gray-400">File Capacity</div>
-                    <div className="text-lg font-semibold text-white">
-                      {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : 'N/A'}
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-
             {/* Error Display */}
             {error && (
               <motion.div
@@ -278,8 +245,6 @@ const HideMessage = () => {
               </Button>
             </motion.div>
 
-            {/* Debug Panel */}
-            {encryptionData && <DebugPanel data={encryptionData} />}
           </div>
         ) : (
           /* Success Result Section */
@@ -339,20 +304,6 @@ const HideMessage = () => {
                   </div>
                 </div>
               </div>
-
-              {/* Debug Panel */}
-              {encryptionData && <DebugPanel data={encryptionData} isOpen={true} />}
-              {stegoData && (
-                <DebugPanel 
-                  data={{
-                    ...stegoData.statistics,
-                    embeddingMethod: stegoData.statistics?.embeddingMethod,
-                    edgeDetectionMethod: stegoData.statistics?.edgeDetectionMethod
-                  }} 
-                  isOpen={true}
-                  title="Steganography Debug Information"
-                />
-              )}
 
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button

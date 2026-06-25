@@ -90,7 +90,10 @@ class DocumentSteganographyService:
         self,
         document_path: str,
         encrypted_data: str,
+        salt: str,
+        iv: str,
         algorithm: str = "AES-256-GCM",
+        kdf: str = "Argon2id",
         text_method: str = "invisible_character",
         use_images: bool = True
     ) -> Dict:
@@ -144,11 +147,14 @@ class DocumentSteganographyService:
             document_type = document_validator.get_document_type(document_path)
             logger.info(f"Document type: {document_type}")
             
-            # Step 3: Create structured payload
-            logger.info("Step 3: Creating structured payload")
+            # Step 3: Create structured payload with embedded metadata
+            logger.info("Step 3: Creating structured payload with embedded metadata")
             payload_dict = payload_serializer.create_payload(
                 encrypted_data=encrypted_data,
-                algorithm=algorithm
+                salt=salt,
+                iv=iv,
+                algorithm=algorithm,
+                kdf=kdf
             )
             payload_binary = payload_serializer.serialize_to_binary(payload_dict)
             payload_size = len(payload_binary)
@@ -559,12 +565,26 @@ class DocumentSteganographyService:
                 logger.info(f"Verification diagnostics: {verification_result['diagnostics']}")
             except SignatureVerificationError as e:
                 logger.error(f"Platform signature verification failed: {e}")
+                # Calculate capacity statistics even for error response
+                total_bits_extracted = extract_stats['totalBitsExtracted']
+                text_capacity = invisible_character_embedder.calculate_capacity(content)
+                capacity_remaining = text_capacity['totalCapacityBits'] - total_bits_extracted
+                capacity_used_percent = (total_bits_extracted / text_capacity['totalCapacityBits']) * 100 if text_capacity['totalCapacityBits'] > 0 else 0
+                
                 return {
                     'success': False,
                     'error': e.message,
                     'errorType': type(e).__name__,
                     'statistics': {
-                        'extractionMethod': method,
+                        'documentType': 'TXT',
+                        'originalLength': extract_stats['textLength'],
+                        'stegoLength': len(content),
+                        'payloadSize': extract_stats['payloadSize'],
+                        'headerSize': extract_stats['headerSize'],
+                        'totalBitsEmbedded': total_bits_extracted,
+                        'capacityUsedPercent': round(capacity_used_percent, 2),
+                        'embeddingMethod': extract_stats['extractionMethod'],
+                        'textMethod': method,
                         'processingTime': 0
                     }
                 }
@@ -573,19 +593,47 @@ class DocumentSteganographyService:
             payload_dict = payload_deserializer.deserialize_from_binary(payload)
             encrypted_data = payload_deserializer.extract_encrypted_data(payload_dict)
             
+            # Extract metadata for password-only decryption (version 2.0+)
+            payload_version = payload_dict.get('version', '1.0')
+            kdf = payload_deserializer.extract_kdf(payload_dict)
+            
+            # Try to extract salt and iv (will raise exception for legacy version 1.0)
+            salt = None
+            iv = None
+            try:
+                salt = payload_deserializer.extract_salt(payload_dict)
+                iv = payload_deserializer.extract_iv(payload_dict)
+                logger.info(f"Extracted encryption metadata from payload version {payload_version}")
+            except ValueError as e:
+                logger.warning(f"Could not extract encryption metadata: {e}")
+                # This is expected for legacy version 1.0 payloads
+            
+            # Calculate capacity statistics for TXT extraction
+            total_bits_extracted = extract_stats['totalBitsExtracted']
+            text_capacity = invisible_character_embedder.calculate_capacity(content)
+            capacity_remaining = text_capacity['totalCapacityBits'] - total_bits_extracted
+            capacity_used_percent = (total_bits_extracted / text_capacity['totalCapacityBits']) * 100 if text_capacity['totalCapacityBits'] > 0 else 0
+            
             # Prepare result
             result = {
                 'encryptedData': encrypted_data,
                 'algorithm': payload_dict.get('algorithm'),
-                'version': payload_dict.get('version'),
+                'kdf': kdf,
+                'salt': salt,
+                'iv': iv,
+                'version': payload_version,
                 'timestamp': payload_dict.get('timestamp'),
                 'statistics': {
-                    'textLength': extract_stats['textLength'],
+                    'documentType': 'TXT',
+                    'originalLength': extract_stats['textLength'],
+                    'stegoLength': len(content),
                     'payloadSize': extract_stats['payloadSize'],
                     'headerSize': extract_stats['headerSize'],
-                    'totalBitsExtracted': extract_stats['totalBitsExtracted'],
-                    'extractionMethod': extract_stats['extractionMethod'],
-                    'textMethod': method
+                    'totalBitsEmbedded': total_bits_extracted,
+                    'capacityUsedPercent': round(capacity_used_percent, 2),
+                    'embeddingMethod': extract_stats['extractionMethod'],
+                    'textMethod': method,
+                    'processingTime': 0  # Will be set by parent function
                 }
             }
             
@@ -661,15 +709,45 @@ class DocumentSteganographyService:
                 logger.info(f"Verification diagnostics: {verification_result['diagnostics']}")
             except SignatureVerificationError as e:
                 logger.error(f"Platform signature verification failed: {e}")
+                # Calculate capacity statistics even for error response
+                text_capacity = invisible_character_embedder.calculate_capacity(full_text)
+                image_capacity_bits = 0
+                
+                if pdf_content['images']:
+                    for img_path in pdf_content['images']:
+                        from app.image_processing.edge_detector import edge_detector
+                        edge_map = edge_detector.detect_edges(img_path)
+                        edge_coords = edge_detector.get_edge_pixel_coordinates(edge_map)
+                        from app.steganography.edge_lsb_embedder import edge_lsb_embedder
+                        cap_info = edge_lsb_embedder.calculate_capacity(len(edge_coords))
+                        image_capacity_bits += cap_info['totalCapacityBits']
+                
+                total_capacity_bits = text_capacity['totalCapacityBits'] + image_capacity_bits
+                total_bits_extracted = (len(combined_payload) * 8) + 32
+                capacity_remaining = total_capacity_bits - total_bits_extracted
+                capacity_used_percent = (total_bits_extracted / total_capacity_bits) * 100 if total_capacity_bits > 0 else 0
+                
                 return {
                     'success': False,
                     'error': e.message,
                     'errorType': type(e).__name__,
                     'statistics': {
+                        'documentType': 'PDF',
                         'pageCount': pdf_content['pageCount'],
                         'textBlocks': len(pdf_content['textBlocks']),
                         'imageCount': pdf_content['imageCount'],
-                        'extractionMethod': 'Hybrid Dual-Layer Document Steganography',
+                        'payloadSize': len(combined_payload),
+                        'headerSize': 32,
+                        'totalBitsEmbedded': total_bits_extracted,
+                        'textPayloadSize': len(text_payload) if text_payload else 0,
+                        'imagePayloadSize': len(image_payload) if image_payload else 0,
+                        'textCapacityBits': text_capacity['totalCapacityBits'],
+                        'imageCapacityBits': image_capacity_bits,
+                        'totalCapacityBits': total_capacity_bits,
+                        'capacityUsedPercent': round(capacity_used_percent, 2),
+                        'embeddingMethod': 'Hybrid Dual-Layer Document Steganography',
+                        'textMethod': 'invisible_character',
+                        'useImages': image_payload is not None,
                         'processingTime': 0
                     }
                 }
@@ -678,20 +756,66 @@ class DocumentSteganographyService:
             payload_dict = payload_deserializer.deserialize_from_binary(payload)
             encrypted_data = payload_deserializer.extract_encrypted_data(payload_dict)
             
+            # Extract metadata for password-only decryption (version 2.0+)
+            payload_version = payload_dict.get('version', '1.0')
+            kdf = payload_deserializer.extract_kdf(payload_dict)
+            
+            # Try to extract salt and iv (will raise exception for legacy version 1.0)
+            salt = None
+            iv = None
+            try:
+                salt = payload_deserializer.extract_salt(payload_dict)
+                iv = payload_deserializer.extract_iv(payload_dict)
+                logger.info(f"Extracted encryption metadata from payload version {payload_version}")
+            except ValueError as e:
+                logger.warning(f"Could not extract encryption metadata: {e}")
+                # This is expected for legacy version 1.0 payloads
+            
+            # Calculate capacity statistics for PDF extraction
+            text_capacity = invisible_character_embedder.calculate_capacity(full_text)
+            image_capacity_bits = 0
+            
+            if pdf_content['images']:
+                for img_path in pdf_content['images']:
+                    from app.image_processing.edge_detector import edge_detector
+                    edge_map = edge_detector.detect_edges(img_path)
+                    edge_coords = edge_detector.get_edge_pixel_coordinates(edge_map)
+                    from app.steganography.edge_lsb_embedder import edge_lsb_embedder
+                    cap_info = edge_lsb_embedder.calculate_capacity(len(edge_coords))
+                    image_capacity_bits += cap_info['totalCapacityBits']
+            
+            total_capacity_bits = text_capacity['totalCapacityBits'] + image_capacity_bits
+            total_bits_extracted = (len(combined_payload) * 8) + 32  # payload + header
+            capacity_remaining = total_capacity_bits - total_bits_extracted
+            capacity_used_percent = (total_bits_extracted / total_capacity_bits) * 100 if total_capacity_bits > 0 else 0
+            
             # Prepare result
             result = {
                 'encryptedData': encrypted_data,
                 'algorithm': payload_dict.get('algorithm'),
-                'version': payload_dict.get('version'),
+                'kdf': kdf,
+                'salt': salt,
+                'iv': iv,
+                'version': payload_version,
                 'timestamp': payload_dict.get('timestamp'),
                 'statistics': {
+                    'documentType': 'PDF',
                     'pageCount': pdf_content['pageCount'],
                     'textBlocks': len(pdf_content['textBlocks']),
                     'imageCount': pdf_content['imageCount'],
                     'payloadSize': len(combined_payload),
+                    'headerSize': 32,
+                    'totalBitsEmbedded': total_bits_extracted,
                     'textPayloadSize': len(text_payload) if text_payload else 0,
                     'imagePayloadSize': len(image_payload) if image_payload else 0,
-                    'extractionMethod': 'Hybrid Dual-Layer Document Steganography'
+                    'textCapacityBits': text_capacity['totalCapacityBits'],
+                    'imageCapacityBits': image_capacity_bits,
+                    'totalCapacityBits': total_capacity_bits,
+                    'capacityUsedPercent': round(capacity_used_percent, 2),
+                    'embeddingMethod': 'Hybrid Dual-Layer Document Steganography',
+                    'textMethod': 'invisible_character',
+                    'useImages': image_payload is not None,
+                    'processingTime': 0  # Will be set by parent function
                 }
             }
             

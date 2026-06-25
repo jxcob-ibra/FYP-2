@@ -65,7 +65,10 @@ class SteganographyService:
         self,
         image_path: str,
         encrypted_data: str,
-        algorithm: str = "AES-256-GCM"
+        salt: str,
+        iv: str,
+        algorithm: str = "AES-256-GCM",
+        kdf: str = "Argon2id"
     ) -> Dict:
         """
         Complete workflow to embed encrypted message into an image.
@@ -74,7 +77,7 @@ class SteganographyService:
         1. Validates image format
         2. Converts image to PNG if needed
         3. Detects edge pixels
-        4. Creates structured payload
+        4. Creates structured payload with embedded metadata
         5. Embeds payload into edge pixels
         6. Returns stego image path and statistics
         
@@ -83,8 +86,14 @@ class SteganographyService:
             Path to the uploaded image file.
         encrypted_data (str):
             Base64-encoded encrypted message from encryption service.
+        salt (str):
+            Base64-encoded salt for key derivation.
+        iv (str):
+            Base64-encoded IV for encryption.
         algorithm (str):
             Encryption algorithm used (default: AES-256-GCM).
+        kdf (str):
+            Key derivation function used (default: Argon2id).
             
         Returns:
         Dict: Dictionary containing:
@@ -102,6 +111,10 @@ class SteganographyService:
         
         try:
             logger.info(f"Starting embed workflow for: {image_path}")
+            
+            # Log original image information
+            original_file_size = os.path.getsize(image_path)
+            logger.info(f"Original file size: {original_file_size} bytes")
             
             # Step 1: Validate image
             logger.info("Step 1: Validating image")
@@ -125,16 +138,20 @@ class SteganographyService:
             
             # Step 3: Detect edges
             logger.info("Step 3: Detecting edges")
-            edge_map = edge_detector.detect_edges(temp_png_path)
+            # Use clear_lsb=True to make edge detection LSB-invariant for extraction
+            edge_map = edge_detector.detect_edges(temp_png_path, clear_lsb=True)
             edge_coordinates = edge_detector.get_edge_pixel_coordinates(edge_map)
             edge_count = len(edge_coordinates)
             logger.info(f"Edge detection complete: {edge_count} edge pixels")
             
-            # Step 4: Create structured payload
-            logger.info("Step 4: Creating structured payload")
+            # Step 4: Create structured payload with embedded metadata
+            logger.info("Step 4: Creating structured payload with embedded metadata")
             payload_dict = payload_serializer.create_payload(
                 encrypted_data=encrypted_data,
-                algorithm=algorithm
+                salt=salt,
+                iv=iv,
+                algorithm=algorithm,
+                kdf=kdf
             )
             payload_binary = payload_serializer.serialize_to_binary(payload_dict)
             payload_size = len(payload_binary)
@@ -181,6 +198,11 @@ class SteganographyService:
             # Step 7: Cleanup temporary PNG file
             image_converter.cleanup_temp_file(temp_png_path)
             
+            # Log stego image file size
+            stego_file_size = os.path.getsize(stego_path)
+            logger.info(f"Stego file size: {stego_file_size} bytes")
+            logger.info(f"File size ratio: {stego_file_size / original_file_size:.2f}x")
+            
             # Calculate processing time
             processing_time = time.time() - start_time
             
@@ -202,7 +224,10 @@ class SteganographyService:
                     'capacityUsedPercent': round(embed_stats['capacityUsedPercent'], 2),
                     'embeddingMethod': 'Edge-Based LSB',
                     'edgeDetectionMethod': 'Canny',
-                    'processingTime': round(processing_time, 3)
+                    'processingTime': round(processing_time, 3),
+                    'originalFileSize': original_file_size,
+                    'stegoFileSize': stego_file_size,
+                    'fileSizeRatio': round(stego_file_size / original_file_size, 2)
                 }
             }
             
@@ -258,7 +283,8 @@ class SteganographyService:
             
             # Step 2: Detect edges
             logger.info("Step 2: Detecting edges")
-            edge_map = edge_detector.detect_edges(image_path)
+            # Use clear_lsb=True to make edge detection LSB-invariant for extraction
+            edge_map = edge_detector.detect_edges(image_path, clear_lsb=True)
             edge_coordinates = edge_detector.get_edge_pixel_coordinates(edge_map)
             edge_count = len(edge_coordinates)
             logger.info(f"Edge detection complete: {edge_count} edge pixels")
@@ -284,6 +310,13 @@ class SteganographyService:
                 logger.error(f"Platform signature verification failed: {e}")
                 # Return error response instead of raising
                 processing_time = time.time() - start_time
+                
+                # Calculate capacity statistics even for error response
+                total_bits_used = extract_stats['totalBitsExtracted']
+                capacity_info = edge_lsb_embedder.calculate_capacity(edge_count)
+                capacity_remaining = capacity_info['totalCapacityBits'] - total_bits_used
+                capacity_used_percent = (total_bits_used / capacity_info['totalCapacityBits']) * 100 if capacity_info['totalCapacityBits'] > 0 else 0
+                
                 return {
                     'success': False,
                     'error': e.message,
@@ -293,7 +326,12 @@ class SteganographyService:
                         'imageHeight': extract_stats['imageHeight'],
                         'totalPixels': extract_stats['totalPixels'],
                         'edgePixels': extract_stats['edgePixels'],
-                        'extractionMethod': 'Edge-Based LSB',
+                        'payloadSize': extract_stats['payloadSize'],
+                        'headerSize': extract_stats['headerSize'],
+                        'totalBitsUsed': total_bits_used,
+                        'capacityRemaining': capacity_remaining,
+                        'capacityUsedPercent': round(capacity_used_percent, 2),
+                        'embeddingMethod': 'Edge-Based LSB',
                         'edgeDetectionMethod': 'Canny',
                         'processingTime': round(processing_time, 3)
                     }
@@ -304,14 +342,38 @@ class SteganographyService:
             payload_dict = payload_deserializer.deserialize_from_binary(payload_binary)
             encrypted_data = payload_deserializer.extract_encrypted_data(payload_dict)
             
+            # Extract metadata for password-only decryption (version 2.0+)
+            payload_version = payload_dict.get('version', '1.0')
+            kdf = payload_deserializer.extract_kdf(payload_dict)
+            
+            # Try to extract salt and iv (will raise exception for legacy version 1.0)
+            salt = None
+            iv = None
+            try:
+                salt = payload_deserializer.extract_salt(payload_dict)
+                iv = payload_deserializer.extract_iv(payload_dict)
+                logger.info(f"Extracted encryption metadata from payload version {payload_version}")
+            except ValueError as e:
+                logger.warning(f"Could not extract encryption metadata: {e}")
+                # This is expected for legacy version 1.0 payloads
+            
             # Calculate processing time
             processing_time = time.time() - start_time
+            
+            # Calculate capacity statistics for extraction
+            total_bits_used = extract_stats['totalBitsExtracted']
+            capacity_info = edge_lsb_embedder.calculate_capacity(edge_count)
+            capacity_remaining = capacity_info['totalCapacityBits'] - total_bits_used
+            capacity_used_percent = (total_bits_used / capacity_info['totalCapacityBits']) * 100 if capacity_info['totalCapacityBits'] > 0 else 0
             
             # Prepare response
             response = {
                 'encryptedData': encrypted_data,
                 'algorithm': payload_dict.get('algorithm'),
-                'version': payload_dict.get('version'),
+                'kdf': kdf,
+                'salt': salt,
+                'iv': iv,
+                'version': payload_version,
                 'timestamp': payload_dict.get('timestamp'),
                 'statistics': {
                     'imageWidth': extract_stats['imageWidth'],
@@ -320,8 +382,10 @@ class SteganographyService:
                     'edgePixels': extract_stats['edgePixels'],
                     'payloadSize': extract_stats['payloadSize'],
                     'headerSize': extract_stats['headerSize'],
-                    'totalBitsExtracted': extract_stats['totalBitsExtracted'],
-                    'extractionMethod': 'Edge-Based LSB',
+                    'totalBitsUsed': total_bits_used,
+                    'capacityRemaining': capacity_remaining,
+                    'capacityUsedPercent': round(capacity_used_percent, 2),
+                    'embeddingMethod': 'Edge-Based LSB',
                     'edgeDetectionMethod': 'Canny',
                     'processingTime': round(processing_time, 3)
                 }
