@@ -221,7 +221,7 @@ class InvisibleCharacterEmbedder:
         # Find valid insertion points (after spaces, word boundaries)
         valid_positions = []
         for i, char in enumerate(text):
-            if char.isspace() or char in '.,;:!?'):
+            if char.isspace() or char in '.,;:!?':
                 valid_positions.append(i + 1)  # Insert after the character
         
         # If not enough positions, use all character positions

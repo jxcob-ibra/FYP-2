@@ -11,7 +11,12 @@ numpy==1.26.3
 python-multipart==0.0.6
 PyMuPDF==1.23.8
 python-magic==0.4.27
+pydub==0.25.1
+soundfile==0.12.1
 
-# Audio steganography dependencies
-# Note: FFmpeg must be installed on the system for audio conversion
-# Install FFmpeg from: https://ffmpeg.org/download.html
+# ─── System Dependencies ───────────────────────────────────────
+# FFmpeg is required for audio conversion (MP3, M4A, FLAC → WAV)
+# Install on Ubuntu/Debian:  sudo apt install ffmpeg
+# Install on macOS:          brew install ffmpeg
+# Install on Windows:        https://ffmpeg.org/download.html
+

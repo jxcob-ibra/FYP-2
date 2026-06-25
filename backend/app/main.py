@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 from app.config import settings
 from app.routes import encryption_router, steganography_router, video_steganography_router, document_steganography_router, audio_steganography_router
 from app.utils.logging_config import LoggingConfig, get_logger
@@ -8,6 +9,23 @@ from app.utils.logging_config import LoggingConfig, get_logger
 LoggingConfig.setup_logging()
 logger = get_logger(__name__)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Lifespan context manager for startup and shutdown events.
+    
+    This replaces the deprecated @app.on_event decorators.
+    """
+    # Startup
+    logger.info(f"Starting {settings.app_name} v{settings.app_version}")
+    logger.info(f"Debug mode: {settings.debug}")
+    logger.info(f"API prefix: {settings.api_prefix}")
+    yield
+    # Shutdown
+    logger.info(f"Shutting down {settings.app_name}")
+
+
 # Create FastAPI application
 app = FastAPI(
     title=settings.app_name,
@@ -15,7 +33,8 @@ app = FastAPI(
     description="SecureStego Backend API - Secure steganography platform with Argon2id encryption",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json"
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan
 )
 
 # Configure CORS
@@ -33,20 +52,6 @@ app.include_router(steganography_router, prefix=settings.api_prefix)
 app.include_router(video_steganography_router, prefix=settings.api_prefix)
 app.include_router(document_steganography_router, prefix=settings.api_prefix)
 app.include_router(audio_steganography_router, prefix=settings.api_prefix)
-
-
-@app.on_event("startup")
-async def startup_event():
-    """Log startup information."""
-    logger.info(f"Starting {settings.app_name} v{settings.app_version}")
-    logger.info(f"Debug mode: {settings.debug}")
-    logger.info(f"API prefix: {settings.api_prefix}")
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Log shutdown information."""
-    logger.info(f"Shutting down {settings.app_name}")
 
 
 @app.get("/", tags=["root"])

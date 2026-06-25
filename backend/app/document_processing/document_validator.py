@@ -24,7 +24,14 @@ Security Considerations:
 import os
 import logging
 from typing import Tuple, Optional
-import magic  # python-magic for MIME type detection
+
+# Try to import python-magic, fall back gracefully if not available
+try:
+    import magic
+    MAGIC_AVAILABLE = True
+except (ImportError, OSError):
+    MAGIC_AVAILABLE = False
+    logging.warning("python-magic library not available. MIME type validation will be skipped. Install python-magic-bin on Windows or libmagic on Linux/macOS.")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -136,18 +143,21 @@ class DocumentValidator:
             - Error message if invalid, None if valid
         """
         try:
-            # Validate MIME type
-            mime = magic.Magic(mime=True)
-            mime_type = mime.from_file(file_path)
-            logger.info(f"PDF MIME type: {mime_type}")
-            
-            if mime_type not in self.PDF_MIME_TYPES:
-                error_msg = (
-                    f"Invalid PDF MIME type: {mime_type}. "
-                    f"Expected: {', '.join(self.PDF_MIME_TYPES)}"
-                )
-                logger.error(error_msg)
-                return False, error_msg
+            # Validate MIME type if magic library is available
+            if MAGIC_AVAILABLE:
+                mime = magic.Magic(mime=True)
+                mime_type = mime.from_file(file_path)
+                logger.info(f"PDF MIME type: {mime_type}")
+                
+                if mime_type not in self.PDF_MIME_TYPES:
+                    error_msg = (
+                        f"Invalid PDF MIME type: {mime_type}. "
+                        f"Expected: {', '.join(self.PDF_MIME_TYPES)}"
+                    )
+                    logger.error(error_msg)
+                    return False, error_msg
+            else:
+                logger.warning("Skipping MIME type validation for PDF (python-magic not available)")
             
             # Try to open PDF to check for corruption
             # This will be done by pdf_parser, but we do a basic check here
@@ -173,18 +183,21 @@ class DocumentValidator:
             - Error message if invalid, None if valid
         """
         try:
-            # Validate MIME type
-            mime = magic.Magic(mime=True)
-            mime_type = mime.from_file(file_path)
-            logger.info(f"TXT MIME type: {mime_type}")
-            
-            if mime_type not in self.TXT_MIME_TYPES:
-                error_msg = (
-                    f"Invalid TXT MIME type: {mime_type}. "
-                    f"Expected: {', '.join(self.TXT_MIME_TYPES)}"
-                )
-                logger.error(error_msg)
-                return False, error_msg
+            # Validate MIME type if magic library is available
+            if MAGIC_AVAILABLE:
+                mime = magic.Magic(mime=True)
+                mime_type = mime.from_file(file_path)
+                logger.info(f"TXT MIME type: {mime_type}")
+                
+                if mime_type not in self.TXT_MIME_TYPES:
+                    error_msg = (
+                        f"Invalid TXT MIME type: {mime_type}. "
+                        f"Expected: {', '.join(self.TXT_MIME_TYPES)}"
+                    )
+                    logger.error(error_msg)
+                    return False, error_msg
+            else:
+                logger.warning("Skipping MIME type validation for TXT (python-magic not available)")
             
             # Validate encoding
             try:

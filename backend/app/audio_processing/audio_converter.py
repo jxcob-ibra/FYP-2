@@ -76,8 +76,9 @@ class AudioConverter:
         FFmpeg is required for audio conversion. This method checks
         if ffmpeg is in the system PATH.
         
-        Raises:
-        RuntimeError: If ffmpeg is not found.
+        Note: If FFmpeg is not found, the converter will log a warning
+        but will not raise an error. Audio conversion will fail at runtime
+        if FFmpeg is not available.
         """
         try:
             # Try to run ffmpeg -version
@@ -95,18 +96,22 @@ class AudioConverter:
                 version_line = result.stdout.split('\n')[0]
                 logger.info(f"FFmpeg version: {version_line}")
             else:
-                raise RuntimeError("FFmpeg not found in system PATH")
+                logger.warning("FFmpeg command returned non-zero exit code")
+                self.FFMPEG_PATH = None
                 
         except FileNotFoundError:
-            raise RuntimeError(
+            logger.warning(
                 "FFmpeg is not installed or not in system PATH. "
-                "Please install FFmpeg to use audio conversion. "
-                "Visit https://ffmpeg.org/download.html for installation instructions."
+                "Audio conversion will not be available. "
+                "Install FFmpeg from https://ffmpeg.org/download.html"
             )
+            self.FFMPEG_PATH = None
         except subprocess.TimeoutExpired:
-            raise RuntimeError("FFmpeg command timed out")
+            logger.warning("FFmpeg command timed out")
+            self.FFMPEG_PATH = None
         except Exception as e:
-            raise RuntimeError(f"FFmpeg detection failed: {str(e)}")
+            logger.warning(f"Error detecting FFmpeg: {e}")
+            self.FFMPEG_PATH = None
     
     def convert_to_wav(self, input_path: str) -> Tuple[str, str]:
         """

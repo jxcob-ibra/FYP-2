@@ -97,13 +97,21 @@ class SteganographyStatistics(BaseModel):
 
 
 class EmbedResponse(BaseModel):
-    """Response schema for steganography embed endpoint."""
-    
     success: bool = Field(default=True)
     fileName: str = Field(..., description="Name of the stego image file")
     originalFormat: str = Field(..., description="Original image format")
     convertedFormat: str = Field(default="PNG", description="Converted image format")
     statistics: SteganographyStatistics = Field(..., description="Embedding statistics")
+    stegoImagePath: Optional[str] = Field(default=None, description="Path to stego image for download")  # ADD THIS
+
+# class EmbedResponse(BaseModel):
+#     """Response schema for steganography embed endpoint."""
+    
+#     success: bool = Field(default=True)
+#     fileName: str = Field(..., description="Name of the stego image file")
+#     originalFormat: str = Field(..., description="Original image format")
+#     convertedFormat: str = Field(default="PNG", description="Converted image format")
+#     statistics: SteganographyStatistics = Field(..., description="Embedding statistics")
 
 
 class ExtractResponse(BaseModel):

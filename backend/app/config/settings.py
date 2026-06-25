@@ -1,5 +1,6 @@
-from pydantic_settings import BaseSettings
-from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import List, Optional
+from pydantic import field_validator
 
 
 class Settings(BaseSettings):
@@ -41,14 +42,49 @@ class Settings(BaseSettings):
     
     # Logging
     log_level: str = "INFO"
-    log_file: str = None
+    log_file: Optional[str] = None  # Optional: path to log file, None for stdout only
     
     # Storage
-    temp_dir: str = None  # Uses system temp directory if None
+    temp_dir: Optional[str] = None  # Optional: custom temp directory, None for system default
     
-    class Config:
-        env_file = ".env"
-        case_sensitive = False
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore"
+    )
+    
+    @field_validator('cors_origins', mode='before')
+    @classmethod
+    def parse_cors_origins(cls, v):
+        """
+        Parse CORS origins from environment variable.
+        
+        Accepts either:
+        - A list of strings (default value)
+        - A comma-separated string from environment variable
+        
+        Parameters:
+        v: The value to parse (list or string)
+        
+        Returns:
+        List[str]: Parsed list of CORS origins
+        """
+        if isinstance(v, str):
+            # Try JSON first, then fall back to comma-separated
+            try:
+                import json
+                parsed = json.loads(v)
+                if isinstance(parsed, list):
+                    return parsed
+            except (json.JSONDecodeError, ValueError):
+                pass
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
+        return v
+        # if isinstance(v, str):
+        #     # Split by comma and strip whitespace
+        #     return [origin.strip() for origin in v.split(",") if origin.strip()]
+        # return v
 
 
 settings = Settings()
