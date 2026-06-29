@@ -9,14 +9,6 @@ Pillow==10.2.0
 opencv-python==4.9.0.80
 numpy==1.26.3
 python-multipart==0.0.6
-PyMuPDF==1.23.8
-python-magic==0.4.27
-pydub==0.25.1
-soundfile==0.12.1
-
-# ─── System Dependencies ───────────────────────────────────────
-# FFmpeg is required for audio conversion (MP3, M4A, FLAC → WAV)
-# Install on Ubuntu/Debian:  sudo apt install ffmpeg
-# Install on macOS:          brew install ffmpeg
-# Install on Windows:        https://ffmpeg.org/download.html
+qrcode==7.4.2
+pyzbar==0.1.9
 

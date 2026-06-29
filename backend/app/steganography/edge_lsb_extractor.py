@@ -39,8 +39,11 @@ class EdgeLSBExtractor:
     - Handles corrupted or invalid data gracefully
     """
     
-    # Number of bits to extract per pixel (1 LSB per channel = 3 bits per pixel)
-    BITS_PER_PIXEL = 3
+    # Number of bits to extract per pixel (1 LSB per channel)
+    # For RGB: 3 bits per pixel (1 per channel)
+    # For grayscale: 1 bit per pixel
+    BITS_PER_PIXEL_RGB = 3
+    BITS_PER_PIXEL_GRAY = 1
     
     # Size of payload length header in bytes
     HEADER_SIZE = 4
@@ -89,11 +92,16 @@ class EdgeLSBExtractor:
             height, width = image.shape[:2]
             channels = image.shape[2] if len(image.shape) == 3 else 1
             has_alpha = channels == 4
-            logger.info(f"Stego image loaded: {width}x{height}, channels: {channels}, has_alpha: {has_alpha}")
+            is_grayscale = (len(image.shape) == 2) or (channels == 1)
+            
+            # Determine bits per pixel based on image mode
+            bits_per_pixel = self.BITS_PER_PIXEL_GRAY if is_grayscale else self.BITS_PER_PIXEL_RGB
+            
+            logger.info(f"Stego image loaded: {width}x{height}, channels: {channels}, has_alpha: {has_alpha}, is_grayscale: {is_grayscale}, bits_per_pixel: {bits_per_pixel}")
             
             # Extract all available bits from edge pixels (matching embedder behavior)
-            max_possible_bits = len(edge_coordinates) * self.BITS_PER_PIXEL
-            all_bits = self._extract_bits(image, edge_coordinates, max_possible_bits)
+            max_possible_bits = len(edge_coordinates) * bits_per_pixel
+            all_bits = self._extract_bits(image, edge_coordinates, max_possible_bits, is_grayscale)
             
             # Extract header (payload length) from first 32 bits
             header_bits = all_bits[:self.HEADER_SIZE * 8]
@@ -103,7 +111,7 @@ class EdgeLSBExtractor:
             logger.info(f"Extracted payload length: {payload_length} bytes")
             
             # Validate payload length
-            if payload_length <= 0 or payload_length > (len(edge_coordinates) * self.BITS_PER_PIXEL) // 8:
+            if payload_length <= 0 or payload_length > (len(edge_coordinates) * bits_per_pixel) // 8:
                 raise ValueError(
                     f"Invalid payload length: {payload_length}. "
                     f"Image may be corrupted or not contain hidden data."
@@ -140,44 +148,75 @@ class EdgeLSBExtractor:
         self,
         image: np.ndarray,
         edge_coordinates: list,
-        num_bits: int
+        num_bits: int,
+        is_grayscale: bool = False
     ) -> list:
         """
         Internal method to extract bits from image pixels.
         
+        Optimized with vectorized NumPy operations for performance.
+        
         Parameters:
         image (np.ndarray):
-            Image array (BGR or BGRA format).
+            Image array (BGR, BGRA, or grayscale format).
         edge_coordinates (list):
             List of (row, col) tuples for edge pixels.
         num_bits (int):
             Number of bits to extract.
+        is_grayscale (bool):
+            Whether the image is grayscale.
             
         Returns:
         list: List of extracted bits (0 or 1).
         """
-        bits = []
-        bit_index = 0
+        # Convert edge coordinates to NumPy array for vectorized operations
+        edge_coords_array = np.array(edge_coordinates, dtype=np.int32)
         
-        for row, col in edge_coordinates:
-            if bit_index >= num_bits:
-                break
+        if is_grayscale:
+            # Grayscale: extract 1 bit per pixel using vectorized operations
+            num_pixels_needed = num_bits
+            num_pixels_available = len(edge_coords_array)
+            num_pixels_to_use = min(num_pixels_needed, num_pixels_available)
             
-            # Get pixel (BGR or BGRA format)
-            pixel = image[row, col]
-            
-            # Extract up to 3 bits (one per RGB channel)
-            # Never read from alpha channel to match embedder behavior
-            for channel in range(3):  # B, G, R (skip alpha if present)
-                if bit_index >= num_bits:
-                    break
+            if num_pixels_to_use > 0:
+                # Extract pixels using vectorized indexing
+                rows = edge_coords_array[:num_pixels_to_use, 0]
+                cols = edge_coords_array[:num_pixels_to_use, 1]
+                pixels = image[rows, cols]
                 
-                # Extract LSB
-                bit = pixel[channel] & 1
-                bits.append(bit)
-                bit_index += 1
+                # Vectorized LSB extraction
+                bits_array = (pixels & 1).astype(np.uint8)
+                
+                # Convert to list and truncate to exact number of bits needed
+                bits = bits_array.tolist()[:num_bits]
+            else:
+                bits = []
+        else:
+            # Color: extract 3 bits per pixel (B, G, R channels) using vectorized operations
+            bits_per_pixel = 3
+            num_pixels_needed = (num_bits + bits_per_pixel - 1) // bits_per_pixel
+            num_pixels_available = len(edge_coords_array)
+            num_pixels_to_use = min(num_pixels_needed, num_pixels_available)
+            
+            if num_pixels_to_use > 0:
+                # Extract pixels using vectorized indexing
+                rows = edge_coords_array[:num_pixels_to_use, 0]
+                cols = edge_coords_array[:num_pixels_to_use, 1]
+                pixels = image[rows, cols]
+                
+                # Vectorized LSB extraction for all 3 channels at once
+                # Extract LSB from B, G, R channels (skip alpha if present)
+                lsb_values = (pixels[:, :3] & 1).astype(np.uint8)
+                
+                # Flatten to 1D array
+                bits_flat = lsb_values.flatten()
+                
+                # Convert to list and truncate to exact number of bits needed
+                bits = bits_flat.tolist()[:num_bits]
+            else:
+                bits = []
         
-        logger.info(f"Extracted {len(bits)} bits from {len(edge_coordinates)} edge pixels")
+        logger.info(f"Extracted {len(bits)} bits from {len(edge_coordinates)} edge pixels (is_grayscale: {is_grayscale})")
         
         return bits
     

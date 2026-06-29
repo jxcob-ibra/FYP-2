@@ -1,196 +1,211 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, Lock, Eye, ArrowRight, ShieldCheck, LockKeyhole } from 'lucide-react';
+import { Shield, Lock, Unlock, ShieldCheck, LockKeyhole, Layers, Zap, Image as ImageIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
-import Button from '../components/ui/Button';
+import Button from '../components/common/Button';
+import Card from '../components/common/Card';
 
 const Landing = () => {
+  const features = [
+    {
+      icon: LockKeyhole,
+      title: 'AES-256-GCM Encryption',
+      description: 'Military-grade encryption with authenticated encryption mode ensures message confidentiality and integrity.',
+      color: 'cyber-accent'
+    },
+    {
+      icon: ShieldCheck,
+      title: 'Argon2id Key Derivation',
+      description: 'Memory-hard key derivation function protects against brute-force and dictionary attacks.',
+      color: 'cyber-purple'
+    },
+    {
+      icon: Layers,
+      title: 'Edge-Based LSB Steganography',
+      description: 'Advanced steganography technique that hides data in image edges for maximum undetectability.',
+      color: 'cyber-green'
+    },
+    {
+      icon: Zap,
+      title: 'Fast Processing',
+      description: 'Optimized algorithms ensure quick encryption and embedding without compromising security.',
+      color: 'cyber-pink'
+    }
+  ];
+
+  const stats = [
+    { value: '256-bit', label: 'Encryption', icon: LockKeyhole },
+    { value: 'Argon2id', label: 'KDF', icon: ShieldCheck },
+    { value: 'Edge-LSB', label: 'Steganography', icon: Layers },
+    { value: '100%', label: 'Client-Side', icon: Shield },
+  ];
+
+  const supportedFormats = [
+    { type: 'PNG', description: 'Lossless format, ideal for steganography' },
+    { type: 'JPG/JPEG', description: 'Auto-converted to PNG for processing' },
+    { type: 'HEIC', description: 'Auto-converted to PNG for processing' },
+  ];
+
   return (
-    <div className="min-h-screen bg-cyber-gradient relative overflow-hidden">
-      {/* Background Effects */}
-      <div className="absolute inset-0 glow-gradient opacity-30" />
-      <div className="absolute top-20 left-10 w-72 h-72 bg-cyber-purple/20 rounded-full blur-3xl animate-pulse-slow" />
-      <div className="absolute bottom-20 right-10 w-96 h-96 bg-cyber-accent/20 rounded-full blur-3xl animate-pulse-slow" style={{ animationDelay: '2s' }} />
-      
+    <div className="max-w-7xl mx-auto">
       {/* Hero Section */}
-      <div className="relative z-10 pt-32 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            {/* Left Content */}
-            <motion.div
-              initial={{ opacity: 0, x: -50 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8 }}
-              className="space-y-8"
-            >
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="inline-flex items-center space-x-2 glass px-4 py-2 rounded-full"
-              >
-                <ShieldCheck className="w-5 h-5 text-cyber-green" />
-                <span className="text-sm text-gray-300">Military-Grade Encryption</span>
-              </motion.div>
-
-              <motion.h1
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="text-5xl md:text-7xl font-bold leading-tight"
-              >
-                <span className="text-gradient">SecureStego</span>
-              </motion.h1>
-
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 }}
-                className="text-xl md:text-2xl text-gray-300 leading-relaxed"
-              >
-                Hide encrypted messages inside images and videos securely.
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
-                className="flex flex-col sm:flex-row gap-4"
-              >
-                <Link to="/hide">
-                  <Button className="w-full sm:w-auto flex items-center justify-center space-x-2">
-                    <Lock className="w-5 h-5" />
-                    <span>Hide Message</span>
-                    <ArrowRight className="w-5 h-5" />
-                  </Button>
-                </Link>
-                <Link to="/extract">
-                  <Button variant="secondary" className="w-full sm:w-auto flex items-center justify-center space-x-2">
-                    <Eye className="w-5 h-5" />
-                    <span>Extract Message</span>
-                  </Button>
-                </Link>
-              </motion.div>
-
-              {/* Features */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.6 }}
-                className="grid grid-cols-3 gap-4 pt-8"
-              >
-                <div className="text-center">
-                  <div className="text-3xl font-bold text-cyber-accent">256</div>
-                  <div className="text-sm text-gray-400">AES Encryption</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-3xl font-bold text-cyber-purple">LSB</div>
-                  <div className="text-sm text-gray-400">Steganography</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-3xl font-bold text-cyber-green">100%</div>
-                  <div className="text-sm text-gray-400">Secure</div>
-                </div>
-              </motion.div>
-            </motion.div>
-
-            {/* Right Content - Illustration */}
-            <motion.div
-              initial={{ opacity: 0, x: 50 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8 }}
-              className="relative"
-            >
-              <div className="relative">
-                {/* Central Shield */}
-                <motion.div
-                  animate={{ 
-                    rotate: [0, 5, -5, 0],
-                    scale: [1, 1.05, 1]
-                  }}
-                  transition={{ 
-                    duration: 4,
-                    repeat: Infinity,
-                    repeatType: "reverse"
-                  }}
-                  className="relative z-10 flex justify-center"
-                >
-                  <div className="relative">
-                    <Shield className="w-64 h-64 text-cyber-accent cyber-glow" />
-                    <LockKeyhole className="w-32 h-32 text-cyber-purple absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-                  </div>
-                </motion.div>
-
-                {/* Floating Elements */}
-                <motion.div
-                  animate={{ y: [0, -20, 0] }}
-                  transition={{ duration: 3, repeat: Infinity }}
-                  className="absolute top-10 right-10 glass p-4 rounded-xl"
-                >
-                  <Lock className="w-8 h-8 text-cyber-green" />
-                </motion.div>
-
-                <motion.div
-                  animate={{ y: [0, 20, 0] }}
-                  transition={{ duration: 3, repeat: Infinity, delay: 0.5 }}
-                  className="absolute bottom-10 left-10 glass p-4 rounded-xl"
-                >
-                  <Eye className="w-8 h-8 text-cyber-pink" />
-                </motion.div>
-
-                <motion.div
-                  animate={{ y: [0, -15, 0] }}
-                  transition={{ duration: 2.5, repeat: Infinity, delay: 1 }}
-                  className="absolute top-1/2 -right-5 glass p-4 rounded-xl"
-                >
-                  <ShieldCheck className="w-8 h-8 text-cyber-accent" />
-                </motion.div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </div>
-
-      {/* Security Dashboard Preview */}
       <motion.div
-        initial={{ opacity: 0, y: 50 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.8 }}
-        className="relative z-10 px-4 sm:px-6 lg:px-8 pb-20"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-center mb-16 pt-8"
       >
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-gradient mb-4">
-              Security Dashboard
-            </h2>
-            <p className="text-gray-400 text-lg">
-              Real-time security metrics and encryption status
-            </p>
-          </div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.2 }}
+          className="inline-flex items-center space-x-2 bg-slate-900/50 border border-slate-800/50 px-4 py-2 rounded-full mb-6"
+        >
+          <ShieldCheck className="w-4 h-4 text-cyber-green" />
+          <span className="text-sm text-gray-300">Military-Grade Security</span>
+        </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              { icon: LockKeyhole, label: 'Encryption', value: 'AES-256', color: 'cyber-accent' },
-              { icon: Shield, label: 'Hidden Data', value: '0 KB', color: 'cyber-purple' },
-              { icon: Eye, label: 'File Size', value: '0 MB', color: 'cyber-pink' },
-              { icon: ShieldCheck, label: 'Security', value: 'Active', color: 'cyber-green' },
-            ].map((stat, index) => (
+        <motion.h1
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="text-5xl md:text-6xl font-bold text-white mb-4"
+        >
+          Secure Image Steganography
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="text-xl text-gray-400 max-w-2xl mx-auto mb-8"
+        >
+          Hide encrypted messages inside images with professional-grade steganography using edge-based LSB technology.
+        </motion.p>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          className="flex flex-col sm:flex-row gap-4 justify-center"
+        >
+          <Link to="/embed">
+            <Button className="w-full sm:w-auto" icon={Lock}>
+              Embed Image
+            </Button>
+          </Link>
+          <Link to="/extract">
+            <Button variant="secondary" className="w-full sm:w-auto" icon={Unlock}>
+              Extract Image
+            </Button>
+          </Link>
+        </motion.div>
+
+        {/* Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+          className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-12"
+        >
+          {stats.map((stat, index) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.7 + index * 0.1 }}
+              className="text-center"
+            >
+              <stat.icon className="w-6 h-6 text-cyber-accent mx-auto mb-2" />
+              <div className="text-2xl font-bold text-white">{stat.value}</div>
+              <div className="text-sm text-gray-500">{stat.label}</div>
+            </motion.div>
+          ))}
+        </motion.div>
+      </motion.div>
+
+      {/* Supported Formats */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.8 }}
+        className="mb-16"
+      >
+        <Card variant="default">
+          <h2 className="text-2xl font-semibold text-white mb-6 text-center">Supported Image Formats</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {supportedFormats.map((format, index) => (
               <motion.div
-                key={stat.label}
+                key={format.type}
                 initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="glass-card p-6 hover:border-cyber-accent/30 transition-all duration-300 group"
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.9 + index * 0.1 }}
+                className="bg-slate-900/50 rounded-xl p-6 border border-slate-800/50 text-center"
               >
-                <stat.icon className={`w-8 h-8 text-${stat.color} mb-4 group-hover:scale-110 transition-transform`} />
-                <div className="text-2xl font-bold text-white mb-1">{stat.value}</div>
-                <div className="text-gray-400 text-sm">{stat.label}</div>
+                <ImageIcon className="w-8 h-8 text-cyber-accent mx-auto mb-3" />
+                <div className="text-white font-bold text-lg mb-1">{format.type}</div>
+                <div className="text-xs text-gray-500">{format.description}</div>
               </motion.div>
             ))}
           </div>
+        </Card>
+      </motion.div>
+
+      {/* Features Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1.0 }}
+        className="mb-16"
+      >
+        <h2 className="text-2xl font-semibold text-white mb-6 text-center">Security Features</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {features.map((feature, index) => (
+            <motion.div
+              key={feature.title}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 1.1 + index * 0.1 }}
+            >
+              <Card variant="default" hover>
+                <feature.icon className={`w-8 h-8 text-${feature.color} mb-4`} />
+                <h3 className="text-lg font-semibold text-white mb-2">{feature.title}</h3>
+                <p className="text-gray-400 text-sm">{feature.description}</p>
+              </Card>
+            </motion.div>
+          ))}
         </div>
+      </motion.div>
+
+      {/* Security Highlights */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1.5 }}
+      >
+        <Card variant="bordered" className="bg-cyber-green/5 border-cyber-green/20 text-center py-8">
+          <ShieldCheck className="w-12 h-12 text-cyber-green mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-white mb-3">
+            Your Privacy Matters
+          </h2>
+          <p className="text-gray-400 max-w-2xl mx-auto mb-6">
+            All messages are encrypted using AES-256-GCM with Argon2id key derivation before being embedded 
+            using edge-based LSB steganography. Your password is never stored or transmitted in plaintext.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <div className="bg-slate-900/50 border border-slate-800/50 px-4 py-2 rounded-full text-sm text-gray-300">
+              <ShieldCheck className="w-3 h-3 inline mr-2 text-cyber-green" />
+              No Server Storage
+            </div>
+            <div className="bg-slate-900/50 border border-slate-800/50 px-4 py-2 rounded-full text-sm text-gray-300">
+              <ShieldCheck className="w-3 h-3 inline mr-2 text-cyber-green" />
+              Local Processing
+            </div>
+            <div className="bg-slate-900/50 border border-slate-800/50 px-4 py-2 rounded-full text-sm text-gray-300">
+              <ShieldCheck className="w-3 h-3 inline mr-2 text-cyber-green" />
+              Zero Data Collection
+            </div>
+          </div>
+        </Card>
       </motion.div>
     </div>
   );

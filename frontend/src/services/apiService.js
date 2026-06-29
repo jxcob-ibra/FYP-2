@@ -48,7 +48,7 @@ export async function encryptMessage(message, password) {
   const startTime = performance.now();
   
   try {
-    const response = await apiRequest('/api/encryption/encrypt', {
+    const response = await apiRequest('/api/crypto/encrypt', {
       method: 'POST',
       body: JSON.stringify({
         message,
@@ -82,7 +82,7 @@ export async function decryptMessage(ciphertext, password, salt, iv) {
   const startTime = performance.now();
   
   try {
-    const response = await apiRequest('/api/encryption/decrypt', {
+    const response = await apiRequest('/api/crypto/decrypt', {
       method: 'POST',
       body: JSON.stringify({
         ciphertext,
@@ -111,14 +111,6 @@ export async function decryptMessage(ciphertext, password, salt, iv) {
  */
 export async function checkHealth() {
   return apiRequest('/health');
-}
-
-/**
- * Check encryption service health
- * @returns {Promise<object>} Encryption service status
- */
-export async function checkEncryptionHealth() {
-  return apiRequest('/api/encryption/health');
 }
 
 /**
@@ -151,7 +143,7 @@ export async function embedMessage(imageFile, encryptedMessage, salt, iv, algori
     formData.append('algorithm', algorithm);
     formData.append('kdf', kdf);
     
-    const response = await fetch(`${API_BASE_URL}/api/steganography/embed`, {
+    const response = await fetch(`${API_BASE_URL}/api/embed/embed`, {
       method: 'POST',
       body: formData,
     });
@@ -189,7 +181,7 @@ export async function extractMessage(imageFile) {
     const formData = new FormData();
     formData.append('image', imageFile);
     
-    const response = await fetch(`${API_BASE_URL}/api/steganography/extract`, {
+    const response = await fetch(`${API_BASE_URL}/api/embed/extract`, {
       method: 'POST',
       body: formData,
     });
@@ -222,7 +214,7 @@ export async function extractMessage(imageFile) {
  */
 export async function downloadStegoImage(filename) {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/steganography/download/${filename}`);
+    const response = await fetch(`${API_BASE_URL}/api/embed/download/${filename}`);
     
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -236,9 +228,133 @@ export async function downloadStegoImage(filename) {
 }
 
 /**
- * Check steganography service health
- * @returns {Promise<object>} Steganography service status
+ * Create a secure QR code for a message
+ * @param {string} message - Plaintext message to encrypt
+ * @param {string} password - User password for key derivation
+ * @param {string} baseUrl - Base URL for QR code (e.g., http://localhost:3000)
+ * @returns {Promise<object>} QR creation response with base64-encoded QR image
  */
-export async function checkSteganographyHealth() {
-  return apiRequest('/api/steganography/health');
+export async function createQRCode(message, password, baseUrl) {
+  const startTime = performance.now();
+  
+  try {
+    const response = await apiRequest('/api/qr/create', {
+      method: 'POST',
+      body: JSON.stringify({
+        message,
+        password,
+        baseUrl
+      })
+    });
+    
+    const endTime = performance.now();
+    const processingTime = ((endTime - startTime) / 1000).toFixed(3);
+    
+    return {
+      ...response,
+      processingTime
+    };
+  } catch (error) {
+    console.error('QR creation API error:', error);
+    throw new Error(error.message || 'Failed to create QR code');
+  }
+}
+
+/**
+ * Decode a QR code from an uploaded image
+ * @param {File} imageFile - QR code image file
+ * @returns {Promise<object>} QR decode response with message ID and URL
+ */
+export async function decodeQRCode(imageFile) {
+  const startTime = performance.now();
+  
+  try {
+    // Convert image to base64
+    const base64Image = await fileToBase64(imageFile);
+    
+    const response = await apiRequest('/api/qr/decode', {
+      method: 'POST',
+      body: JSON.stringify({
+        image_data: base64Image
+      })
+    });
+    
+    const endTime = performance.now();
+    const processingTime = ((endTime - startTime) / 1000).toFixed(3);
+    
+    return {
+      ...response,
+      processingTime
+    };
+  } catch (error) {
+    console.error('QR decode API error:', error);
+    throw new Error(error.message || 'Failed to decode QR code');
+  }
+}
+
+/**
+ * Get QR message metadata without decrypting
+ * @param {string} messageId - Message ID from QR code
+ * @returns {Promise<object>} Message metadata
+ */
+export async function getQRMessageMetadata(messageId) {
+  try {
+    const response = await apiRequest(`/api/qr/message/${messageId}`, {
+      method: 'GET'
+    });
+    
+    return response;
+  } catch (error) {
+    console.error('QR metadata API error:', error);
+    throw new Error(error.message || 'Failed to get message metadata');
+  }
+}
+
+/**
+ * Decrypt a QR message using password
+ * @param {string} messageId - Message ID from QR code
+ * @param {string} password - User password for key derivation
+ * @returns {Promise<object>} Decryption response with plaintext message
+ */
+export async function decryptQRMessage(messageId, password) {
+  const startTime = performance.now();
+  
+  try {
+    const response = await apiRequest('/api/qr/decrypt', {
+      method: 'POST',
+      body: JSON.stringify({
+        message_id: messageId,
+        password
+      })
+    });
+    
+    const endTime = performance.now();
+    const processingTime = ((endTime - startTime) / 1000).toFixed(3);
+    
+    return {
+      ...response,
+      processingTime
+    };
+  } catch (error) {
+    console.error('QR decryption API error:', error);
+    throw new Error(error.message || 'Failed to decrypt message');
+  }
+}
+
+/**
+ * Convert file to base64 string
+ * @param {File} file - File to convert
+ * @returns {Promise<string>} Base64-encoded file data
+ */
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => {
+      // Remove data URL prefix (e.g., "data:image/png;base64,")
+      const base64 = reader.result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = error => reject(error);
+  });
 }

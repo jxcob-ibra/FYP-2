@@ -161,12 +161,12 @@ class VideoSteganographyStatistics(BaseModel):
     totalFrames: int = Field(..., description="Total number of frames in video")
     selectedFrames: int = Field(..., description="Number of frames selected for embedding")
     frameSelectionStrategy: str = Field(..., description="Frame selection strategy used")
-    frameInterval: int = Field(..., description="Interval for fixed interval selection")
+    frameInterval: int = Field(default=0, description="Frame interval (0 for password-derived random selection)")
     payloadSize: int = Field(..., description="Payload size in bytes")
     totalBitsEmbedded: int = Field(..., description="Total bits embedded")
     capacityRemaining: int = Field(..., description="Remaining capacity in bytes")
     capacityUsedPercent: float = Field(..., description="Percentage of capacity used")
-    embeddingMethod: str = Field(default="DCT-Based Block Steganography", description="Steganography method used")
+    embeddingMethod: str = Field(default="Randomized Frame LSB Steganography", description="Steganography method used")
     audioPreserved: bool = Field(..., description="Whether audio track was preserved")
     processingTime: float = Field(..., description="Processing time in seconds")
     debug: Optional[Dict[str, Any]] = Field(None, description="Development debug information")
@@ -294,3 +294,84 @@ class AudioExtractResponse(BaseModel):
     timestamp: str = Field(..., description="Payload timestamp")
     statistics: AudioSteganographyStatistics = Field(..., description="Extraction statistics")
     debug: Optional[Dict[str, Any]] = Field(None, description="Development debug information")
+
+
+class QRCreateRequest(BaseModel):
+    """Request schema for QR code creation endpoint."""
+    
+    message: str = Field(
+        ...,
+        description="Plaintext message to encrypt",
+        min_length=1
+    )
+    password: str = Field(
+        ...,
+        description="User password for key derivation",
+        min_length=1
+    )
+    baseUrl: str = Field(
+        ...,
+        description="Base URL for QR code (e.g., http://localhost:3000)",
+        min_length=1
+    )
+
+
+class QRCreateResponse(BaseModel):
+    """Response schema for QR code creation endpoint."""
+    
+    success: bool = Field(default=True)
+    qr_code: str = Field(..., description="Base64 encoded PNG image data")
+    message_id: str = Field(..., description="Unique message identifier")
+    url: str = Field(..., description="Full URL encoded in QR code")
+
+
+class QRDecodeRequest(BaseModel):
+    """Request schema for QR code decoding endpoint."""
+    
+    image_data: str = Field(
+        ...,
+        description="Base64 encoded image data",
+        min_length=1
+    )
+
+
+class QRDecodeResponse(BaseModel):
+    """Response schema for QR code decoding endpoint."""
+    
+    success: bool = Field(default=True)
+    message_id: str = Field(..., description="Extracted message ID")
+    url: str = Field(..., description="Extracted URL from QR code")
+
+
+class QRDecryptRequest(BaseModel):
+    """Request schema for QR message decryption endpoint."""
+    
+    message_id: str = Field(
+        ...,
+        description="Message ID from QR code",
+        min_length=1
+    )
+    password: str = Field(
+        ...,
+        description="User password for key derivation",
+        min_length=1
+    )
+
+
+class QRDecryptResponse(BaseModel):
+    """Response schema for QR message decryption endpoint."""
+    
+    success: bool = Field(default=True)
+    message: str = Field(..., description="Decrypted plaintext message")
+
+
+class QRMessageMetadataResponse(BaseModel):
+    """Response schema for QR message metadata endpoint."""
+    
+    success: bool = Field(default=True)
+    id: str = Field(..., description="Message ID")
+    version: int = Field(..., description="Storage version")
+    platform: str = Field(..., description="Platform identifier")
+    type: str = Field(..., description="Message type")
+    createdAt: str = Field(..., description="Creation timestamp")
+    expiresAt: Optional[str] = Field(None, description="Expiration timestamp")

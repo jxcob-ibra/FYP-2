@@ -5,35 +5,16 @@
  */
 
 export const API_ENDPOINTS = {
-  ENCRYPTION: {
-    ENCRYPT: '/api/encryption/encrypt',
-    DECRYPT: '/api/encryption/decrypt',
-    HEALTH: '/api/encryption/health',
+  CRYPTO: {
+    ENCRYPT: '/api/crypto/encrypt',
+    DECRYPT: '/api/crypto/decrypt',
   },
   STEGANOGRAPHY: {
-    EMBED: '/api/steganography/embed',
-    EXTRACT: '/api/steganography/extract',
-    DOWNLOAD: '/api/steganography/download',
-    HEALTH: '/api/steganography/health',
+    EMBED: '/api/embed/embed',
+    EXTRACT: '/api/embed/extract',
+    DOWNLOAD: '/api/embed/download',
   },
-  VIDEO: {
-    EMBED: '/api/video/embed',
-    EXTRACT: '/api/video/extract',
-    DOWNLOAD: '/api/video/download',
-    HEALTH: '/api/video/health',
-  },
-  AUDIO: {
-    EMBED: '/api/audio/embed',
-    EXTRACT: '/api/audio/extract',
-    DOWNLOAD: '/api/audio/download',
-    HEALTH: '/api/audio/health',
-  },
-  DOCUMENT: {
-    EMBED: '/api/document/embed',
-    EXTRACT: '/api/document/extract',
-    DOWNLOAD: '/api/document/download',
-    HEALTH: '/api/document/health',
-  },
+  HEALTH: '/api/health',
 };
 
 export const API_CONFIG = {

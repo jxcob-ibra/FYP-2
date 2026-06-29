@@ -1,0 +1,12 @@
+{
+  "id": "E80F88C6",
+  "version": 1,
+  "platform": "SecureStego",
+  "type": "QR",
+  "encryptedPayload": "MLa0PBkT5jsVtE9SMErFiiijj7SBZhkrCfVGJC/sepDuEy3uz4FITtG/cyCC1rx78/HzMuVWpGbQfvETAGdORdY=",
+  "salt": "fypDpkMaxA9X6cowsNDwMw==",
+  "iv": "bxStdBrdaRqRqAhD",
+  "tag": "",
+  "createdAt": "2026-06-28T16:14:24.011935Z",
+  "expiresAt": null
+}

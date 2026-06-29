@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.config import settings
-from app.routes import encryption_router, steganography_router, video_steganography_router, document_steganography_router, audio_steganography_router
+from app.api import embed_router, crypto_router, health_router, qr_router
 from app.utils.logging_config import LoggingConfig, get_logger
 
 # Configure centralized logging
@@ -47,11 +47,10 @@ app.add_middleware(
 )
 
 # Include routers
-app.include_router(encryption_router, prefix=settings.api_prefix)
-app.include_router(steganography_router, prefix=settings.api_prefix)
-app.include_router(video_steganography_router, prefix=settings.api_prefix)
-app.include_router(document_steganography_router, prefix=settings.api_prefix)
-app.include_router(audio_steganography_router, prefix=settings.api_prefix)
+app.include_router(health_router, prefix=settings.api_prefix)
+app.include_router(crypto_router, prefix=settings.api_prefix)
+app.include_router(embed_router, prefix=settings.api_prefix)
+app.include_router(qr_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["root"])
@@ -63,34 +62,21 @@ async def root():
         "status": "running",
         "endpoints": {
             "docs": "/api/docs",
-            "health": "/health",
-            "encryption": {
-                "health": f"{settings.api_prefix}/encryption/health",
-                "encrypt": f"{settings.api_prefix}/encryption/encrypt",
-                "decrypt": f"{settings.api_prefix}/encryption/decrypt"
+            "health": f"{settings.api_prefix}/health",
+            "crypto": {
+                "encrypt": f"{settings.api_prefix}/crypto/encrypt",
+                "decrypt": f"{settings.api_prefix}/crypto/decrypt"
             },
             "steganography": {
-                "health": f"{settings.api_prefix}/steganography/health",
-                "embed": f"{settings.api_prefix}/steganography/embed",
-                "extract": f"{settings.api_prefix}/steganography/extract"
+                "embed": f"{settings.api_prefix}/embed/embed",
+                "extract": f"{settings.api_prefix}/embed/extract",
+                "download": f"{settings.api_prefix}/embed/download/{{filename}}"
             },
-            "video_steganography": {
-                "health": f"{settings.api_prefix}/video/health",
-                "embed": f"{settings.api_prefix}/video/embed",
-                "extract": f"{settings.api_prefix}/video/extract",
-                "download": f"{settings.api_prefix}/video/download/{{filename}}"
-            },
-            "document_steganography": {
-                "health": f"{settings.api_prefix}/document/health",
-                "embed": f"{settings.api_prefix}/document/embed",
-                "extract": f"{settings.api_prefix}/document/extract",
-                "download": f"{settings.api_prefix}/document/download/{{filename}}"
-            },
-            "audio_steganography": {
-                "health": f"{settings.api_prefix}/audio/health",
-                "embed": f"{settings.api_prefix}/audio/embed",
-                "extract": f"{settings.api_prefix}/audio/extract",
-                "download": f"{settings.api_prefix}/audio/download/{{filename}}"
+            "qr": {
+                "create": f"{settings.api_prefix}/qr/create",
+                "decode": f"{settings.api_prefix}/qr/decode",
+                "message": f"{settings.api_prefix}/qr/message/{{id}}",
+                "decrypt": f"{settings.api_prefix}/qr/decrypt"
             }
         }
     }

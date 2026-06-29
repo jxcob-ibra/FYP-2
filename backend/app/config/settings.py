@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List, Optional
-from pydantic import field_validator
+from pydantic import field_validator, computed_field
 
 
 class Settings(BaseSettings):
@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     
     # API
     api_prefix: str = "/api"
-    cors_origins: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    cors_origins_str: str = "http://localhost:5173,http://localhost:3000"
     
     # File Upload Limits
     max_file_size_mb: int = 100
@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # Storage
     temp_dir: Optional[str] = None  # Optional: custom temp directory, None for system default
     
+    # FFmpeg Configuration
+    ffmpeg_path: Optional[str] = None  # Optional: explicit path to FFmpeg executable
+    ffprobe_path: Optional[str] = None  # Optional: explicit path to FFprobe executable
+    
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -54,37 +58,18 @@ class Settings(BaseSettings):
         extra="ignore"
     )
     
-    @field_validator('cors_origins', mode='before')
-    @classmethod
-    def parse_cors_origins(cls, v):
+    @computed_field
+    @property
+    def cors_origins(self) -> List[str]:
         """
-        Parse CORS origins from environment variable.
-        
-        Accepts either:
-        - A list of strings (default value)
-        - A comma-separated string from environment variable
-        
-        Parameters:
-        v: The value to parse (list or string)
+        Parse CORS origins from string.
         
         Returns:
         List[str]: Parsed list of CORS origins
         """
-        if isinstance(v, str):
-            # Try JSON first, then fall back to comma-separated
-            try:
-                import json
-                parsed = json.loads(v)
-                if isinstance(parsed, list):
-                    return parsed
-            except (json.JSONDecodeError, ValueError):
-                pass
-            return [origin.strip() for origin in v.split(",") if origin.strip()]
-        return v
-        # if isinstance(v, str):
-        #     # Split by comma and strip whitespace
-        #     return [origin.strip() for origin in v.split(",") if origin.strip()]
-        # return v
+        if not self.cors_origins_str or not self.cors_origins_str.strip():
+            return ["http://localhost:5173", "http://localhost:3000"]
+        return [origin.strip() for origin in self.cors_origins_str.split(",") if origin.strip()]
 
 
 settings = Settings()

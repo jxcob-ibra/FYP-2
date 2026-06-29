@@ -129,16 +129,37 @@ class ImageConverter:
                 original_mode = img.mode
                 logger.info(f"Original image mode: {original_mode}")
                 
-                # Preserve RGBA mode for transparency
-                # Only convert if mode is not RGB or RGBA
-                if img.mode not in ('RGB', 'RGBA'):
-                    # For modes like P, LA, etc., convert to RGBA to preserve transparency
-                    if 'A' in img.mode or img.mode == 'P':
+                # Preserve original image mode as much as possible to minimize file size
+                # Only convert when necessary for PNG compatibility
+                if img.mode == 'L':
+                    # Grayscale - keep as L (single channel)
+                    logger.info(f"Preserving grayscale mode (L)")
+                elif img.mode == 'LA':
+                    # Grayscale with alpha - convert to RGBA for PNG compatibility
+                    img = img.convert('RGBA')
+                    logger.info(f"Converted LA to RGBA for PNG compatibility")
+                elif img.mode == 'P':
+                    # Palette mode - check if it has transparency
+                    if 'transparency' in img.info:
                         img = img.convert('RGBA')
-                        logger.info(f"Converted image mode to RGBA to preserve transparency")
+                        logger.info(f"Converted palette with transparency to RGBA")
                     else:
                         img = img.convert('RGB')
-                        logger.info(f"Converted image mode to RGB")
+                        logger.info(f"Converted palette to RGB")
+                elif img.mode == 'RGB':
+                    # RGB - keep as is
+                    logger.info(f"Preserving RGB mode")
+                elif img.mode == 'RGBA':
+                    # RGBA - keep as is
+                    logger.info(f"Preserving RGBA mode")
+                else:
+                    # Other modes - convert to RGB or RGBA based on alpha presence
+                    if 'A' in img.mode:
+                        img = img.convert('RGBA')
+                        logger.info(f"Converted {img.mode} to RGBA")
+                    else:
+                        img = img.convert('RGB')
+                        logger.info(f"Converted {img.mode} to RGB")
                 
                 # Create temporary file for PNG output
                 temp_file = tempfile.NamedTemporaryFile(
@@ -148,9 +169,9 @@ class ImageConverter:
                 temp_path = temp_file.name
                 temp_file.close()
                 
-                # Save as PNG with balanced compression (level 6 for better performance)
-                img.save(temp_path, format=self.OUTPUT_FORMAT, compress_level=6)
-                logger.info(f"Image converted to PNG with compression level 6: {temp_path}")
+                # Save as PNG with maximum compression (level 9) for optimal file size
+                img.save(temp_path, format=self.OUTPUT_FORMAT, compress_level=9, optimize=True)
+                logger.info(f"Image converted to PNG with compression level 9 (optimized): {temp_path}")
                 
                 return temp_path, original_format
                 

@@ -7,10 +7,12 @@ export {
   encryptMessage,
   decryptMessage,
   checkHealth,
-  checkEncryptionHealth,
   getApiBaseUrl,
   embedMessage,
   extractMessage,
   downloadStegoImage,
-  checkSteganographyHealth
+  createQRCode,
+  decodeQRCode,
+  getQRMessageMetadata,
+  decryptQRMessage
 } from './apiService';

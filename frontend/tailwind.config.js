@@ -7,17 +7,10 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: {
-          50: '#f0f9ff',
-          100: '#e0f2fe',
-          200: '#bae6fd',
-          300: '#7dd3fc',
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-          700: '#0369a1',
-          800: '#075985',
-          900: '#0c4a6e',
+        slate: {
+          850: '#151e2e',
+          900: '#0f172a',
+          950: '#020617',
         },
         cyber: {
           dark: '#0a0e27',
@@ -29,9 +22,9 @@ export default {
         }
       },
       backgroundImage: {
-        'cyber-gradient': 'linear-gradient(135deg, #0a0e27 0%, #1a1f4e 50%, #0a0e27 100%)',
-        'glass-gradient': 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
-        'glow-gradient': 'radial-gradient(circle, rgba(0,240,255,0.15) 0%, transparent 70%)',
+        'cyber-gradient': 'linear-gradient(135deg, #020617 0%, #0f172a 50%, #020617 100%)',
+        'glass-gradient': 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%)',
+        'glow-gradient': 'radial-gradient(circle, rgba(0,240,255,0.1) 0%, transparent 70%)',
       },
       animation: {
         'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
@@ -44,8 +37,8 @@ export default {
           '50%': { transform: 'translateY(-20px)' },
         },
         glow: {
-          'from': { boxShadow: '0 0 20px rgba(0,240,255,0.3)' },
-          'to': { boxShadow: '0 0 40px rgba(0,240,255,0.6)' },
+          'from': { boxShadow: '0 0 20px rgba(0,240,255,0.2)' },
+          'to': { boxShadow: '0 0 40px rgba(0,240,255,0.4)' },
         }
       }
     },

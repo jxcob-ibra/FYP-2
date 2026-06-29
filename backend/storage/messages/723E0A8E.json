@@ -1,0 +1,12 @@
+{
+  "id": "723E0A8E",
+  "version": 1,
+  "platform": "SecureStego",
+  "type": "QR",
+  "encryptedPayload": "iSL3Pfs70WdUjcfZfaGlOXbWL1NpxQAyCDdNueX9rQ==",
+  "salt": "xr+yjRVWfYZX7pqVkpIXzg==",
+  "iv": "7NzoL5spwLe2vnjK",
+  "tag": "",
+  "createdAt": "2026-06-28T13:37:30.290074Z",
+  "expiresAt": null
+}
